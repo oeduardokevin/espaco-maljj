@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
-import { MessageCircle } from "lucide-react";
+import { CalendarHeart, MessageCircle } from "lucide-react";
 import { Ambient } from "@/components/brand/Ambient";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { Logo } from "@/components/brand/Logo";
@@ -38,10 +38,13 @@ export default function PublicHome() {
         </p>
         <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
           Piscina aquecida, playground de 3 andares e 12 horas de evento em {VENUE.district}.
-          A reserva online chega em breve — por enquanto, fale com a gente.
+          Veja as datas livres e reserve online em poucos minutos.
         </p>
         <div className="mt-8 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
           <Button asChild size="lg">
+            <Link to="/reservar"><CalendarHeart /> Ver datas e reservar</Link>
+          </Button>
+          <Button asChild size="lg" variant="outline">
             <a href={whatsappLink("Olá! Quero saber das datas disponíveis no Espaço Maljj.")} target="_blank" rel="noreferrer">
               <MessageCircle /> {VENUE.whatsappLabel}
             </a>

@@ -15,6 +15,8 @@ const PublicHome = lazy(() => import("@/pages/PublicHome"));
 const Login = lazy(() => import("@/pages/Login"));
 const FirstAccess = lazy(() => import("@/pages/FirstAccess"));
 const NotFound = lazy(() => import("@/pages/NotFound"));
+const Reservar = lazy(() => import("@/pages/public/Reservar"));
+const ContractPage = lazy(() => import("@/pages/public/ContractPage"));
 const Dashboard = lazy(() => import("@/pages/admin/Dashboard"));
 const Agenda = lazy(() => import("@/pages/admin/Agenda"));
 const Contracts = lazy(() => import("@/pages/admin/Contracts"));
@@ -83,6 +85,8 @@ export default function App() {
                 <Routes>
                   <Route path="/" element={<PublicRoot />} />
                   <Route path="/app" element={<AppEntry />} />
+                  <Route path="/reservar" element={<Reservar />} />
+                  <Route path="/contrato/:token" element={<ContractPage />} />
                   <Route path="/entrar" element={<LoginRoute />} />
                   <Route
                     path="/primeiro-acesso"

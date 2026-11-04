@@ -1,0 +1,118 @@
+import { supabase } from "@/integrations/supabase/client";
+import { getAuthUserId } from "@/lib/authUser";
+import type { Contract } from "@/lib/types";
+
+/** Mensagem amigável a partir do erro do banco (as regras do banco já falam português). */
+export function dbError(e: unknown, fallback = "Não foi possível concluir."): string {
+  const m = (e as { message?: string })?.message || "";
+  if (!m) return fallback;
+  if (/already|duplicate|unique/i.test(m)) return "Já existe um registro igual.";
+  if (/permission|rls|policy/i.test(m)) return "Sem permissão para esta ação.";
+  if (/failed to fetch|network/i.test(m)) return "Sem conexão com o servidor.";
+  return m.length < 160 ? m : fallback;
+}
+
+export const contractLink = (token: string) => `${window.location.origin}/contrato/${token}`;
+
+export async function generateContract(reservationId: string): Promise<Contract> {
+  const { data, error } = await supabase.rpc("create_contract", { p_reservation: reservationId });
+  if (error) throw error;
+  return data as Contract;
+}
+
+export async function cancelReservation(id: string, reason: string) {
+  const { error } = await supabase
+    .from("reservations")
+    .update({ status: "cancelada", cancelled_at: new Date().toISOString(), cancel_reason: reason.trim() })
+    .eq("id", id);
+  if (error) throw error;
+}
+
+export interface ReservationInput {
+  id?: string;
+  client_id: string;
+  event_date: string;
+  kind: "diaria" | "natal" | "ano_novo";
+  time_slot: string | null;
+  addon_gas: boolean;
+  addon_fliperama: boolean;
+  base_value: number | null;
+  addons_value: number;
+  total_value: number | null;
+  deposit_percent: number;
+  remaining_due_date: string | null;
+  notes: string | null;
+}
+
+export async function saveReservation(r: ReservationInput): Promise<string> {
+  const event_date_end = r.kind === "diaria" ? null : addDays(r.event_date, 1);
+  const row = { ...r, event_date_end };
+  if (r.id) {
+    const { id, ...rest } = row;
+    const { error } = await supabase.from("reservations").update(rest).eq("id", id!);
+    if (error) throw error;
+    return id!;
+  }
+  const { id: _omit, ...rest } = row;
+  const { data, error } = await supabase
+    .from("reservations")
+    .insert({ ...rest, status: "reservada", payment_status: "pendente", source: "painel", created_by: await getAuthUserId() })
+    .select("id")
+    .single();
+  if (error) throw error;
+  return data.id as string;
+}
+
+export async function registerPayment(p: {
+  reservation_id: string; amount: number; paid_at: string; kind: string; method: string; notes?: string | null;
+  receiptFile?: File | null; receiptId?: string | null; receiptPath?: string | null;
+}) {
+  let receipt_path = p.receiptPath ?? null;
+  if (p.receiptFile) {
+    const ext = (p.receiptFile.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "");
+    const path = `painel/${p.reservation_id}/${Date.now()}.${ext}`;
+    const up = await supabase.storage.from("comprovantes").upload(path, p.receiptFile, { contentType: p.receiptFile.type });
+    if (up.error) throw up.error;
+    receipt_path = path;
+  }
+  const uid = await getAuthUserId();
+  const { data, error } = await supabase
+    .from("payments")
+    .insert({ reservation_id: p.reservation_id, amount: p.amount, paid_at: p.paid_at, kind: p.kind, method: p.method, notes: p.notes || null, receipt_path, created_by: uid })
+    .select("id")
+    .single();
+  if (error) throw error;
+  if (p.receiptId) {
+    await supabase.from("receipts").update({ status: "aprovado", payment_id: data.id, reviewed_by: uid, reviewed_at: new Date().toISOString() }).eq("id", p.receiptId);
+  }
+  return data.id as string;
+}
+
+export async function rejectReceipt(id: string, note: string) {
+  const uid = await getAuthUserId();
+  const { error } = await supabase.from("receipts").update({ status: "recusado", note, reviewed_by: uid, reviewed_at: new Date().toISOString() }).eq("id", id);
+  if (error) throw error;
+}
+
+export async function deletePayment(id: string) {
+  const { error } = await supabase.from("payments").delete().eq("id", id);
+  if (error) throw error;
+}
+
+export async function receiptUrl(path: string): Promise<string | null> {
+  const { data } = await supabase.storage.from("comprovantes").createSignedUrl(path, 60 * 10);
+  return data?.signedUrl ?? null;
+}
+
+export async function priceFor(date: string, kind: string, gas: boolean, flip: boolean) {
+  const { data, error } = await supabase.rpc("calc_price", { p_date: date, p_kind: kind, p_gas: gas, p_fliperama: flip });
+  if (error) throw error;
+  const row = (Array.isArray(data) ? data[0] : data) as { base_value: number | null; addons_value: number; total_value: number | null };
+  return row;
+}
+
+export function addDays(iso: string, n: number) {
+  const d = new Date(iso + "T12:00:00");
+  d.setDate(d.getDate() + n);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}

@@ -1,12 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { sharedRequest } from "@/lib/sharedRequest";
-import type { Block, Client, Holiday, ReservationRow, Settings } from "@/lib/types";
+import type { Block, Client, Contract, ContractTemplate, Holiday, Payment, Receipt, ReservationRow, Settings } from "@/lib/types";
 
 const RES_COLS =
   "id, client_id, client_name, client_phone, client_email, client_cpf, event_date, event_date_end, kind, time_slot, " +
   "addon_gas, addon_fliperama, base_value, addons_value, total_value, deposit_percent, status, payment_status, " +
-  "source, notes, paid_total, remaining, conflicts, created_at";
+  "source, notes, remaining_due_date, hold_until, paid_total, remaining, conflicts, created_at";
 
 function must<T>(res: { data: T | null; error: { message: string } | null }): T {
   if (res.error) throw new Error(res.error.message);
@@ -89,3 +89,64 @@ export function useCalendarData(from: string, to: string) {
     placeholderData: (prev) => prev,
   });
 }
+
+/* ── Etapa 4: contratos, pagamentos e comprovantes ───────────────────── */
+
+export interface ContractListRow extends Contract {
+  reservation: { event_date: string; event_date_end: string | null; kind: string; status: string; client: { name: string; phone: string | null } | null } | null;
+}
+
+export async function fetchReservationExtras(reservationId: string) {
+  const [contract, payments, receipts] = await Promise.all([
+    supabase.from("contracts").select("*").eq("reservation_id", reservationId).neq("status", "cancelado").maybeSingle(),
+    supabase.from("payments").select("*").eq("reservation_id", reservationId).order("paid_at"),
+    supabase.from("receipts").select("*").eq("reservation_id", reservationId).order("created_at", { ascending: false }),
+  ]);
+  if (contract.error) throw new Error(contract.error.message);
+  return {
+    contract: (contract.data as Contract | null) ?? null,
+    payments: (payments.data as Payment[]) ?? [],
+    receipts: (receipts.data as Receipt[]) ?? [],
+  };
+}
+
+export async function fetchReservationById(id: string): Promise<ReservationRow | null> {
+  const { data, error } = await supabase.from("reservation_overview").select(RES_COLS).eq("id", id).maybeSingle();
+  if (error) throw new Error(error.message);
+  return (data as unknown as ReservationRow) ?? null;
+}
+
+export async function fetchContracts(): Promise<ContractListRow[]> {
+  return sharedRequest("contracts", async () =>
+    must(
+      await supabase
+        .from("contracts")
+        .select("*, reservation:reservations(event_date, event_date_end, kind, status, client:clients(name, phone))")
+        .order("created_at", { ascending: false }),
+    ) as unknown as ContractListRow[],
+  );
+}
+
+export async function fetchPendingReceipts() {
+  return sharedRequest("receipts:pending", async () =>
+    must(
+      await supabase
+        .from("receipts")
+        .select("*, reservation:reservations(id, event_date, client:clients(name))")
+        .eq("status", "pendente")
+        .order("created_at"),
+    ) as unknown as (Receipt & { reservation: { id: string; event_date: string; client: { name: string } | null } | null })[],
+  );
+}
+
+export async function fetchActiveTemplate(): Promise<ContractTemplate | null> {
+  const { data, error } = await supabase.from("contract_templates").select("id, name, body, active, updated_at").eq("active", true).maybeSingle();
+  if (error) throw new Error(error.message);
+  return data as ContractTemplate | null;
+}
+
+export const useReservationExtras = (id?: string | null) =>
+  useQuery({ queryKey: ["reservation-extras", id], queryFn: () => fetchReservationExtras(id!), enabled: !!id });
+export const useContracts = () => useQuery({ queryKey: ["contracts"], queryFn: fetchContracts });
+export const usePendingReceipts = () => useQuery({ queryKey: ["receipts", "pending"], queryFn: fetchPendingReceipts });
+export const useActiveTemplate = () => useQuery({ queryKey: ["template", "active"], queryFn: fetchActiveTemplate });

@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
-  AlertTriangle, CalendarDays, CalendarRange, ChevronLeft, ChevronRight, Gift, List, Lock, MessageCircle,
-  PartyPopper, Phone, Sparkles, Wrench,
+  AlertTriangle, CalendarDays, CalendarRange, ChevronLeft, ChevronRight, Eye, FileSignature, Gift, List, Lock, MessageCircle,
+  PartyPopper, Phone, Plus, Sparkles, Wrench,
 } from "lucide-react";
 import {
   addMonths, addWeeks, eachDayOfInterval, endOfMonth, endOfWeek, format, isSameMonth,
@@ -11,11 +11,16 @@ import {
 import { ptBR } from "date-fns/locale";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { StatCard } from "@/components/StatCard";
-import { useCalendarData, useSettings } from "@/data/queries";
+import { useCalendarData, useReservationExtras, useSettings } from "@/data/queries";
+import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ReservationSheet } from "@/components/reservations/ReservationSheet";
+import { ReservationForm } from "@/components/reservations/ReservationForm";
+import { ContractStatusBadge, ContractViewer } from "@/components/contract/ContractViewer";
 import { cn } from "@/lib/utils";
 import { todayISO } from "@/lib/dates";
 import {
-  KIND_LABEL, PAYMENT_SHORT, PAYMENT_TONE, brl, dateLong, firstWord, formatPhone, timeSlotLabel, waLink,
+  KIND_LABEL, PAYMENT_LABEL, PAYMENT_SHORT, PAYMENT_TONE, brl, dateLong, firstWord, formatPhone, timeSlotLabel, waLink,
 } from "@/lib/format";
 import type { Block, Holiday, PaymentStatus, ReservationRow } from "@/lib/types";
 import { capVariants } from "@/lib/listMotion";
@@ -58,12 +63,17 @@ function matches(r: ReservationRow, f: PayFilter) {
 }
 
 /* ── Peças ─────────────────────────────────────────────────────────────── */
-function Chip({ r, compact }: { r: ReservationRow; compact?: boolean }) {
+function Chip({ r, compact, onOpen }: { r: ReservationRow; compact?: boolean; onOpen: (id: string) => void }) {
   const tone = PAYMENT_TONE[r.payment_status];
   return (
     <div
+      role="button"
+      tabIndex={0}
+      onClick={(e) => { e.stopPropagation(); onOpen(r.id); }}
+      onKeyDown={(e) => { if (e.key === "Enter") { e.stopPropagation(); onOpen(r.id); } }}
       className={cn(
-        "flex items-center gap-1 truncate rounded-md border px-1.5 py-0.5 text-[11px] font-semibold leading-tight",
+        "flex cursor-pointer items-center gap-1 truncate rounded-md border px-1.5 py-0.5 text-[11px] font-semibold leading-tight transition-transform hover:scale-[1.03]",
+        r.status === "pre_reserva" && "border-dashed",
         r.conflicts > 0 ? "border-destructive/40 bg-destructive/10 text-destructive" : tone.chip,
       )}
       title={`${r.client_name} — ${PAYMENT_SHORT[r.payment_status]}`}
@@ -83,8 +93,11 @@ function PaymentBadge({ s }: { s: PaymentStatus }) {
   );
 }
 
-function ReservationCard({ r }: { r: ReservationRow }) {
+function ReservationCard({ r, onOpen }: { r: ReservationRow; onOpen: (id: string) => void }) {
   const wa = waLink(r.client_phone, `Olá, ${firstWord(r.client_name)}! Aqui é do Espaço Maljj.`);
+  const { data: extras } = useReservationExtras(r.id);
+  const contract = extras?.contract ?? null;
+  const [viewContract, setViewContract] = useState(false);
   return (
     <div className={cn("surface rounded-2xl p-4", r.conflicts > 0 && "border-destructive/40")}>
       {r.conflicts > 0 && (
@@ -137,11 +150,22 @@ function ReservationCard({ r }: { r: ReservationRow }) {
           </a>
         )}
       </div>
+
+      <div className="mt-3 grid grid-cols-2 gap-2 border-t border-border/60 pt-3">
+        {contract ? (
+          <Button size="sm" onClick={() => setViewContract(true)} className="w-full"><FileSignature /> Abrir contrato</Button>
+        ) : (
+          <Button size="sm" variant="secondary" onClick={() => onOpen(r.id)} className="w-full"><FileSignature /> Gerar contrato</Button>
+        )}
+        <Button size="sm" variant="outline" onClick={() => onOpen(r.id)} className="w-full"><Eye /> Ver ficha</Button>
+      </div>
+      {contract && <div className="mt-2 flex justify-center"><ContractStatusBadge c={contract} /></div>}
+      <ContractViewer contract={contract} clientName={r.client_name} open={viewContract} onOpenChange={setViewContract} />
     </div>
   );
 }
 
-function DayPanel({ day, price }: { day: DayInfo; price: number | null }) {
+function DayPanel({ day, price, onOpen, onNew }: { day: DayInfo; price: number | null; onOpen: (id: string) => void; onNew: (date: string) => void }) {
   const list = day.reservations;
   return (
     <div className="space-y-3">
@@ -167,13 +191,16 @@ function DayPanel({ day, price }: { day: DayInfo; price: number | null }) {
         </div>
       )}
 
-      {list.map((r) => <ReservationCard key={r.id + day.date} r={r} />)}
+      {list.map((r) => <ReservationCard key={r.id + day.date} r={r} onOpen={onOpen} />)}
 
       {!day.block && list.length === 0 && (
         <div className="surface rounded-2xl p-5 text-center">
           <Sparkles className="mx-auto h-5 w-5 text-gold-soft" />
           <p className="mt-2 font-bold">Data livre</p>
           <p className="text-[13px] text-muted-foreground">Disponível para reserva.</p>
+          {day.date >= todayISO() && (
+            <Button size="sm" className="mt-4" onClick={() => onNew(day.date)}><Plus /> Reservar esta data</Button>
+          )}
         </div>
       )}
     </div>
@@ -188,7 +215,11 @@ export default function Agenda() {
   const [selected, setSelected] = useState(today);
   const [filter, setFilter] = useState<PayFilter>("todos");
   const [dir, setDir] = useState(0);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [newDate, setNewDate] = useState<string | null>(null);
+  const [formOpen, setFormOpen] = useState(false);
   const { data: settings } = useSettings();
+  const openNew = (date?: string) => { setNewDate(date ?? null); setFormOpen(true); };
 
   const range = useMemo(() => {
     if (view === "semana") {
@@ -259,7 +290,11 @@ export default function Agenda() {
 
   return (
     <>
-      <PageHeader title="Agenda" subtitle="Reservas, pacotes e dias de manutenção" />
+      <PageHeader
+        title="Agenda"
+        subtitle="Reservas, pacotes e dias de manutenção"
+        actions={<Button onClick={() => openNew()} className="hidden sm:inline-flex"><Plus /> Nova reserva</Button>}
+      />
 
       {/* Resumo do mês — celular: faixa compacta */}
       <div className="glass mb-4 grid grid-cols-4 divide-x divide-border/60 rounded-[22px] py-3 sm:hidden">
@@ -312,23 +347,23 @@ export default function Agenda() {
           ))}
         </div>
 
-        <select
-          value={filter}
-          onChange={(e) => setFilter(e.target.value as PayFilter)}
-          className="field h-11 w-auto rounded-full pr-9 text-[14px] font-medium"
-          aria-label="Filtrar por pagamento"
-        >
-          <option value="todos">Todas as reservas</option>
-          <option value="nao_informado">Pagamento não informado</option>
-          <option value="pendente">Pagamento pendente</option>
-          <option value="sinal_pago">Sinal pago</option>
-          <option value="pago">Pago</option>
-          <option value="conflito">Só conflitos</option>
-        </select>
+        <Select value={filter} onValueChange={(v) => setFilter(v as PayFilter)}>
+          <SelectTrigger className="w-auto min-w-[210px]" aria-label="Filtrar reservas">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="todos"><i className="h-2 w-2 rounded-full bg-gradient-to-br from-gold to-gold-deep" />Todas as reservas</SelectItem>
+            {(["nao_informado", "pendente", "sinal_pago", "pago"] as PaymentStatus[]).map((s) => (
+              <SelectItem key={s} value={s}><i className={cn("h-2 w-2 rounded-full", PAYMENT_TONE[s].dot)} />{PAYMENT_LABEL[s]}</SelectItem>
+            ))}
+            <SelectItem value="conflito"><AlertTriangle className="h-3.5 w-3.5 text-destructive" />Só conflitos</SelectItem>
+          </SelectContent>
+        </Select>
 
         <button onClick={goToday} className="h-11 rounded-full px-4 text-[14px] font-semibold text-gold-soft hover:bg-tint/[0.05]">
           Hoje
         </button>
+        <Button onClick={() => openNew()} size="icon" className="ml-auto sm:hidden" aria-label="Nova reserva"><Plus /></Button>
       </div>
 
       <div className="flex flex-col gap-4 lg:flex-row">
@@ -373,7 +408,7 @@ export default function Agenda() {
                       </div>
                     )}
                     {d.reservations.map((r) => (
-                      <button key={r.id} onClick={() => { setSelected(d.date); }} className="w-full text-left">
+                      <button key={r.id} onClick={() => setOpenId(r.id)} className="w-full text-left">
                         <div className={cn("surface flex items-center gap-3 rounded-2xl px-4 py-3", r.conflicts > 0 && "border-destructive/40")}>
                           <i className={cn("h-2.5 w-2.5 shrink-0 rounded-full", r.conflicts > 0 ? "bg-destructive" : PAYMENT_TONE[r.payment_status].dot)} />
                           <div className="min-w-0 flex-1">
@@ -448,7 +483,7 @@ export default function Agenda() {
                         ))}
                       </div>
                       <div className="mt-1 hidden min-w-0 space-y-0.5 sm:block">
-                        {res.slice(0, limit).map((r) => <Chip key={r.id} r={r} compact={view !== "semana"} />)}
+                        {res.slice(0, limit).map((r) => <Chip key={r.id} r={r} compact={view !== "semana"} onOpen={setOpenId} />)}
                         {res.length > limit && (
                           <p className="pl-1 text-[11px] font-semibold text-muted-foreground">+{res.length - limit}</p>
                         )}
@@ -487,14 +522,16 @@ export default function Agenda() {
                   exit={{ opacity: 0, y: -6 }}
                   transition={{ duration: 0.2 }}
                 >
-                  <DayPanel day={selectedDay} price={priceFor(selected)} />
+                  <DayPanel day={selectedDay} price={priceFor(selected)} onOpen={setOpenId} onNew={openNew} />
                 </motion.div>
               </AnimatePresence>
             </div>
           </aside>
         )}
       </div>
+
+      <ReservationSheet reservationId={openId} onClose={() => setOpenId(null)} />
+      <ReservationForm open={formOpen} onOpenChange={setFormOpen} initialDate={newDate ?? undefined} onSaved={(id) => setOpenId(id)} />
     </>
   );
 }
-

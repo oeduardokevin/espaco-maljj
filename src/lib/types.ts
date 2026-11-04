@@ -23,6 +23,8 @@ export interface ReservationRow {
   payment_status: PaymentStatus;
   source: "importacao" | "site" | "painel";
   notes: string | null;
+  remaining_due_date: string | null;
+  hold_until: string | null;
   paid_total: number;
   remaining: number | null;
   conflicts: number;
@@ -80,4 +82,58 @@ export interface Settings {
   capacity: number;
   time_slots: string[];
   backup_email: string | null;
+}
+
+export type ContractStatus = "aguardando_assinatura" | "assinado" | "cancelado";
+
+export interface Contract {
+  id: string;
+  number: number;
+  reservation_id: string;
+  token: string;
+  body: string;
+  status: ContractStatus;
+  signed_at: string | null;
+  signer_name: string | null;
+  signer_cpf: string | null;
+  signature_png: string | null;
+  signer_ip: string | null;
+  signer_user_agent: string | null;
+  viewed_at: string | null;
+  created_at: string;
+}
+
+export interface Receipt {
+  id: string;
+  reservation_id: string;
+  contract_id: string | null;
+  path: string;
+  mime: string | null;
+  size: number | null;
+  source: "cliente" | "painel";
+  status: "pendente" | "aprovado" | "recusado";
+  ai_data: Record<string, unknown> | null;
+  note: string | null;
+  payment_id: string | null;
+  created_at: string;
+}
+
+export interface Payment {
+  id: string;
+  reservation_id: string;
+  amount: number;
+  paid_at: string;
+  kind: "sinal" | "restante" | "parcial" | "outro";
+  method: "pix" | "dinheiro" | "cartao" | "transferencia" | "outro";
+  receipt_path: string | null;
+  notes: string | null;
+  created_at: string;
+}
+
+export interface ContractTemplate {
+  id: string;
+  name: string;
+  body: string;
+  active: boolean;
+  updated_at: string;
 }
