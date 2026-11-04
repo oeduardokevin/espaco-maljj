@@ -1,0 +1,260 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ==========================================================================
+   Espaço Maljj — sistema visual
+   Preto profundo + dourado da logo (#C69C38), com "vidro líquido":
+   camadas translúcidas que desfocam o que está atrás, borda fina com reflexo
+   dourado e brilho no topo. O vidro fica só nas camadas principais
+   (navegação, cabeçalho, janelas, cartões de destaque) para o celular
+   continuar leve; listas são sólidas.
+   ========================================================================== */
+
+@layer base {
+  :root {
+    color-scheme: dark;
+
+    /* Marca */
+    --gold: 42 56% 50%;          /* #C69C38 — medido na logo */
+    --gold-soft: 43 64% 68%;     /* realce em texto pequeno */
+    --gold-deep: 41 64% 34%;     /* sombras/gradiente */
+    --ink: 0 0% 4.3%;            /* #0B0B0B — fundo da logo */
+    --ink-2: 30 4% 7.5%;
+    --ink-3: 30 4% 11%;
+
+    /* shadcn */
+    --background: var(--ink);
+    --foreground: 39 37% 92%;     /* #F2EDE4 */
+    --card: var(--ink-2);
+    --card-foreground: var(--foreground);
+    --popover: 30 4% 8%;
+    --popover-foreground: var(--foreground);
+    --primary: var(--gold);
+    --primary-foreground: var(--ink);
+    --secondary: 30 4% 13%;
+    --secondary-foreground: var(--foreground);
+    --muted: 30 4% 12%;
+    --muted-foreground: 38 9% 62%;
+    --accent: 40 20% 14%;
+    --accent-foreground: var(--foreground);
+    --destructive: 2 72% 58%;
+    --destructive-foreground: 0 0% 100%;
+    --success: 148 42% 52%;
+    --warning: 36 92% 58%;
+    --border: 36 8% 17%;
+    --input: 36 8% 20%;
+    --ring: var(--gold);
+    --radius: 18px;
+
+    /* Vidro */
+    --glass-tint: 255 255 255;
+    --glass-bg: rgb(20 17 12 / 0.42);
+    --glass-bg-strong: rgb(14 12 9 / 0.66);
+    --glass-blur: 22px;
+    --glass-rim: linear-gradient(
+      160deg,
+      rgb(255 255 255 / 0.20),
+      rgb(255 255 255 / 0.03) 28%,
+      rgb(198 156 56 / 0.08) 62%,
+      rgb(198 156 56 / 0.38)
+    );
+    --glass-shadow:
+      0 1px 0 0 rgb(255 255 255 / 0.07) inset,
+      0 -1px 0 0 rgb(0 0 0 / 0.35) inset,
+      0 18px 40px -18px rgb(0 0 0 / 0.75),
+      0 2px 8px -2px rgb(0 0 0 / 0.45);
+
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+    font-feature-settings: "ss01", "tnum" 0;
+    min-height: 100dvh;
+    overscroll-behavior-y: none;
+  }
+
+  ::selection {
+    background: hsl(var(--gold) / 0.35);
+    color: hsl(var(--foreground));
+  }
+
+  input,
+  textarea,
+  select {
+    font-size: 16px; /* evita o zoom automático do iPhone ao tocar no campo */
+  }
+
+  input[type="date"],
+  input[type="time"] {
+    width: 100%;
+    min-width: 0;
+    -webkit-appearance: none;
+  }
+
+  :focus-visible {
+    outline: 2px solid hsl(var(--gold) / 0.7);
+    outline-offset: 2px;
+  }
+
+  /* Barra de rolagem discreta */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--gold) / 0.25) transparent;
+  }
+}
+
+@layer components {
+  /* ── Vidro ──────────────────────────────────────────────────────────── */
+  .glass,
+  .glass-strong,
+  .glass-gold {
+    position: relative;
+    isolation: isolate;
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(170%);
+    backdrop-filter: blur(var(--glass-blur)) saturate(170%);
+    box-shadow: var(--glass-shadow);
+  }
+
+  .glass {
+    background:
+      linear-gradient(180deg, rgb(255 255 255 / 0.05), rgb(255 255 255 / 0.012) 42%, rgb(198 156 56 / 0.025)),
+      var(--glass-bg);
+  }
+
+  .glass-strong {
+    background:
+      linear-gradient(180deg, rgb(255 255 255 / 0.06), rgb(255 255 255 / 0.01) 50%),
+      var(--glass-bg-strong);
+  }
+
+  .glass-gold {
+    background:
+      radial-gradient(120% 140% at 30% 0%, rgb(226 197 121 / 0.55), transparent 55%),
+      linear-gradient(180deg, rgb(198 156 56 / 0.92), rgb(140 106 31 / 0.92));
+    color: hsl(var(--ink));
+    box-shadow:
+      0 1px 0 0 rgb(255 240 200 / 0.55) inset,
+      0 -1px 0 0 rgb(0 0 0 / 0.25) inset,
+      0 10px 28px -10px rgb(198 156 56 / 0.55);
+  }
+
+  /* Borda com reflexo: um anel de 1px em gradiente (branco em cima, dourado embaixo). */
+  .glass::before,
+  .glass-strong::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: var(--glass-rim);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+    z-index: -1;
+  }
+
+  /* Brilho especular no topo, como luz batendo numa lâmina curva. */
+  .glass::after,
+  .glass-strong::after {
+    content: "";
+    position: absolute;
+    inset: 1px 1px auto 1px;
+    height: 46%;
+    border-radius: inherit;
+    border-bottom-left-radius: 50% 18%;
+    border-bottom-right-radius: 50% 18%;
+    background: linear-gradient(180deg, rgb(255 255 255 / 0.045), transparent);
+    pointer-events: none;
+    z-index: -1;
+  }
+
+  /* Superfície sólida (listas e conteúdo longo): leve, sem desfoque. */
+  .surface {
+    background: linear-gradient(180deg, hsl(var(--ink-3) / 0.72), hsl(var(--ink-2) / 0.72));
+    border: 1px solid hsl(var(--border));
+    box-shadow: 0 1px 0 0 rgb(255 255 255 / 0.035) inset;
+  }
+
+  /* ── Texto ──────────────────────────────────────────────────────────── */
+  .text-gold-grad {
+    background: linear-gradient(180deg, #ecd28d 0%, #c69c38 55%, #9c7425 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .label {
+    @apply text-[11px] font-medium uppercase tracking-label text-muted-foreground;
+  }
+
+  .hairline {
+    height: 1px;
+    background: linear-gradient(90deg, transparent, hsl(var(--gold) / 0.45), transparent);
+  }
+
+  /* Campo de formulário no padrão do sistema */
+  .field {
+    @apply h-12 w-full rounded-xl border border-input bg-black/30 px-4 text-[16px] text-foreground outline-none transition-colors duration-200 placeholder:text-muted-foreground/60;
+    box-shadow: 0 1px 0 0 rgb(255 255 255 / 0.03) inset;
+  }
+  .field:focus {
+    @apply border-gold/60 bg-black/40;
+    box-shadow: 0 0 0 4px hsl(var(--gold) / 0.12);
+  }
+
+  .skeleton {
+    background: linear-gradient(90deg, rgb(255 255 255 / 0.03), rgb(255 255 255 / 0.08), rgb(255 255 255 / 0.03));
+    background-size: 200% 100%;
+    @apply animate-shimmer rounded-lg;
+  }
+}
+
+@layer utilities {
+  .pt-safe { padding-top: var(--safe-top); }
+  .pb-safe { padding-bottom: var(--safe-bottom); }
+  .tabular { font-variant-numeric: tabular-nums; }
+  .no-scrollbar { scrollbar-width: none; }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+}
+
+/* Navegador sem desfoque: vidro vira superfície escura sólida. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass,
+  .glass-strong {
+    background: hsl(var(--ink-3) / 0.96);
+  }
+}
+
+/* Acessibilidade: quem pediu menos transparência ou menos movimento. */
+@media (prefers-reduced-transparency: reduce) {
+  .glass,
+  .glass-strong {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: hsl(var(--ink-3));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}

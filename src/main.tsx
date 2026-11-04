@@ -1,0 +1,75 @@
+import React from "react";
+import { createRoot } from "react-dom/client";
+import "@fontsource/italiana/400.css";
+import "@fontsource-variable/jost";
+import "./index.css";
+import { ErrorBoundary } from "./components/ErrorBoundary";
+import { isChunkLoadError, reloadForStaleChunk } from "./lib/chunkReload";
+
+// Depois de um deploy novo, abas antigas pedem arquivos que não existem mais:
+// recarrega uma vez (com trava) para pegar a versão nova.
+window.addEventListener("vite:preloadError", (event) => {
+  event.preventDefault();
+  reloadForStaleChunk();
+});
+window.addEventListener("unhandledrejection", (event) => {
+  if (isChunkLoadError(event.reason)) {
+    event.preventDefault();
+    reloadForStaleChunk();
+  }
+});
+
+const rootElement = document.getElementById("root");
+if (!rootElement) throw new Error("Elemento #root não encontrado");
+const root = createRoot(rootElement);
+
+function BootstrapError({ title, description }: { title: string; description: string }) {
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-background p-6 text-foreground">
+      <div className="surface w-full max-w-md rounded-3xl p-6">
+        <h1 className="font-display text-2xl">{title}</h1>
+        <p className="mt-2 text-sm text-muted-foreground">{description}</p>
+        <button onClick={() => window.location.reload()} className="glass-gold mt-5 h-11 w-full rounded-full text-sm font-semibold">
+          Recarregar
+        </button>
+      </div>
+    </div>
+  );
+}
+
+async function bootstrap() {
+  if (!import.meta.env.VITE_SUPABASE_URL || !import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY) {
+    root.render(
+      <BootstrapError
+        title="Configuração incompleta"
+        description="Faltam as variáveis do Supabase no arquivo .env.local (veja o .env.example)."
+      />,
+    );
+    return;
+  }
+  try {
+    const { default: App } = await import("./App.tsx");
+    root.render(
+      <React.StrictMode>
+        <ErrorBoundary>
+          <App />
+        </ErrorBoundary>
+      </React.StrictMode>,
+    );
+  } catch (error) {
+    if (isChunkLoadError(error)) return reloadForStaleChunk();
+    console.error("[Bootstrap] Falha ao carregar a aplicação:", error);
+    root.render(<BootstrapError title="Erro ao carregar" description="Tente recarregar a página." />);
+  }
+}
+
+void bootstrap();
+
+if ("serviceWorker" in navigator && import.meta.env.PROD) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch((err) => console.error("[SW] Falha ao registrar:", err));
+  });
+} else if ("serviceWorker" in navigator) {
+  // Em desenvolvimento, nada de cache: remove registros antigos.
+  navigator.serviceWorker.getRegistrations().then((regs) => regs.forEach((r) => r.unregister()));
+}

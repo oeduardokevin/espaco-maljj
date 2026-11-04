@@ -1,0 +1,115 @@
+import { lazy, Suspense } from "react";
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MotionConfig } from "framer-motion";
+import { Toaster } from "@/components/ui/sonner";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { AuthProvider, useAuth } from "@/hooks/useAuth";
+import { BootScreen } from "@/components/layout/PageFallback";
+import { Button } from "@/components/ui/button";
+import { isStandalonePWA } from "@/lib/pwa";
+
+const AdminLayout = lazy(() => import("@/components/layout/AdminLayout"));
+const PublicHome = lazy(() => import("@/pages/PublicHome"));
+const Login = lazy(() => import("@/pages/Login"));
+const FirstAccess = lazy(() => import("@/pages/FirstAccess"));
+const NotFound = lazy(() => import("@/pages/NotFound"));
+const Dashboard = lazy(() => import("@/pages/admin/Dashboard"));
+const Today = lazy(() => import("@/pages/admin/Today"));
+const Agenda = lazy(() => import("@/pages/admin/Agenda"));
+const Contracts = lazy(() => import("@/pages/admin/Contracts"));
+const Clients = lazy(() => import("@/pages/admin/Clients"));
+const Financial = lazy(() => import("@/pages/admin/Financial"));
+const Reports = lazy(() => import("@/pages/admin/Reports"));
+const Settings = lazy(() => import("@/pages/admin/Settings"));
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: { staleTime: 60_000, gcTime: 10 * 60_000, refetchOnWindowFocus: false, retry: 1 },
+  },
+});
+
+/** Conta logada mas sem perfil de equipe: não vê nada do sistema. */
+function NoAccess() {
+  const { signOut, user } = useAuth();
+  return (
+    <div className="flex min-h-[100dvh] flex-col items-center justify-center gap-4 px-6 text-center">
+      <p className="font-display text-3xl tracking-wide">Sem acesso ao painel</p>
+      <p className="max-w-sm text-muted-foreground">A conta {user?.email} não faz parte da equipe do Espaço Maljj.</p>
+      <Button variant="outline" onClick={signOut}>Sair</Button>
+    </div>
+  );
+}
+
+function RequireStaff({ children, allowPasswordChange = false }: { children: React.ReactNode; allowPasswordChange?: boolean }) {
+  const { session, profile, loading, notStaff } = useAuth();
+  const location = useLocation();
+  if (loading || (session && !profile && !notStaff)) return <BootScreen />;
+  if (!session) return <Navigate to="/entrar" replace state={{ from: location.pathname }} />;
+  if (notStaff) return <NoAccess />;
+  if (profile?.must_change_password && !allowPasswordChange) return <Navigate to="/primeiro-acesso" replace />;
+  return <>{children}</>;
+}
+
+function LoginRoute() {
+  const { session, profile, loading } = useAuth();
+  if (loading) return <BootScreen />;
+  if (session && profile) return <Navigate to={profile.must_change_password ? "/primeiro-acesso" : "/admin"} replace />;
+  return <Login />;
+}
+
+/** Entrada do app instalado (start_url do manifesto). */
+function AppEntry() {
+  const { session, loading } = useAuth();
+  if (loading) return <BootScreen />;
+  return <Navigate to={session ? "/admin" : "/entrar"} replace />;
+}
+
+/** Raiz: visitante vê o site; app aberto pelo ícone vai direto para o painel. */
+function PublicRoot() {
+  if (isStandalonePWA()) return <AppEntry />;
+  return <PublicHome />;
+}
+
+export default function App() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <MotionConfig reducedMotion="user">
+        <TooltipProvider delayDuration={300}>
+          <AuthProvider>
+            <BrowserRouter>
+              <Suspense fallback={<BootScreen />}>
+                <Routes>
+                  <Route path="/" element={<PublicRoot />} />
+                  <Route path="/app" element={<AppEntry />} />
+                  <Route path="/entrar" element={<LoginRoute />} />
+                  <Route
+                    path="/primeiro-acesso"
+                    element={<RequireStaff allowPasswordChange><FirstAccess /></RequireStaff>}
+                  />
+                  <Route
+                    path="/admin"
+                    element={<RequireStaff><AdminLayout /></RequireStaff>}
+                  >
+                    <Route index element={<Dashboard />} />
+                    <Route path="hoje" element={<Today />} />
+                    <Route path="agenda" element={<Agenda />} />
+                    <Route path="contratos" element={<Contracts />} />
+                    <Route path="clientes" element={<Clients />} />
+                    <Route path="financeiro" element={<Financial />} />
+                    <Route path="relatorios" element={<Reports />} />
+                    <Route path="configuracoes" element={<Settings />} />
+                    <Route path="*" element={<Navigate to="/admin" replace />} />
+                  </Route>
+                  <Route path="*" element={<NotFound />} />
+                </Routes>
+              </Suspense>
+              <Toaster />
+            </BrowserRouter>
+          </AuthProvider>
+        </TooltipProvider>
+      </MotionConfig>
+    </QueryClientProvider>
+  );
+}
+
