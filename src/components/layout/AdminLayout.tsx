@@ -9,6 +9,7 @@ import { useAuth, firstName } from "@/hooks/useAuth";
 import { cn } from "@/lib/utils";
 import { MOBILE_PRIMARY, NAV, isActive } from "./nav";
 import { PageFallback } from "./PageFallback";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 const SPRING = { type: "spring", stiffness: 520, damping: 40, mass: 0.9 } as const;
 
@@ -42,8 +43,8 @@ function Sidebar() {
                 to={item.to}
                 end={item.end}
                 className={cn(
-                  "relative flex h-11 items-center gap-3 rounded-2xl px-4 text-[15px] transition-colors duration-300",
-                  active ? "text-gold-soft" : "text-foreground/65 hover:text-foreground",
+                  "relative flex h-11 items-center gap-3 rounded-2xl px-4 text-[15px] font-medium transition-colors duration-300",
+                  active ? "font-semibold text-gold-soft" : "text-foreground/70 hover:text-foreground",
                 )}
               >
                 {active && (
@@ -63,17 +64,18 @@ function Sidebar() {
       </LayoutGroup>
 
       <div className="hairline mx-3 my-3 opacity-40" />
-      <div className="flex items-center gap-3 rounded-2xl px-3 py-2">
+      <div className="flex items-center gap-2 rounded-2xl px-2 py-2">
         <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-gold/40 bg-gold/10 text-xs font-semibold text-gold-soft">
           {initials(profile?.full_name || "", profile?.email || "")}
         </div>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm text-foreground">{profile?.full_name || "Equipe"}</p>
-          <p className="truncate text-xs text-muted-foreground">{profile?.role === "owner" ? "Proprietária" : "Administrador"}</p>
+          <p className="truncate text-sm font-semibold text-foreground">{profile?.full_name || "Equipe"}</p>
+          <p className="truncate text-xs text-muted-foreground">{profile?.role === "owner" ? "Proprietária" : "Admin"}</p>
         </div>
+        <ThemeToggle className="h-9 w-9" />
         <button
           onClick={async () => { await signOut(); navigate("/entrar", { replace: true }); }}
-          className="grid h-9 w-9 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground"
+          className="grid h-9 w-9 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-tint/[0.06] hover:text-foreground"
           aria-label="Sair"
           title="Sair"
         >
@@ -115,19 +117,22 @@ function MobileTopBar() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6 }}
               transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-              className="font-display text-[22px] leading-none tracking-wide text-foreground"
+              className="text-[18px] font-bold leading-none tracking-tight text-foreground"
             >
               {current?.label === "Dashboard" ? "Início" : current?.label}
             </motion.span>
           </AnimatePresence>
         </div>
-        <NavLink
-          to="/admin/configuracoes"
-          className="grid h-9 w-9 place-items-center rounded-full border border-gold/40 bg-gold/10 text-xs font-semibold text-gold-soft"
-          aria-label="Minha conta"
-        >
-          {initials(profile?.full_name || "", profile?.email || "")}
-        </NavLink>
+        <div className="flex items-center gap-2">
+          <ThemeToggle className="h-9 w-9" />
+          <NavLink
+            to="/admin/configuracoes"
+            className="grid h-9 w-9 place-items-center rounded-full border border-gold/40 bg-gold/10 text-xs font-semibold text-gold-soft"
+            aria-label="Minha conta"
+          >
+            {initials(profile?.full_name || "", profile?.email || "")}
+          </NavLink>
+        </div>
       </div>
     </header>
   );
@@ -170,7 +175,7 @@ function MobileDock() {
                     className={cn("relative h-5 w-5 transition-colors duration-300", active ? "text-ink" : "text-foreground/70")}
                     strokeWidth={active ? 2.1 : 1.6}
                   />
-                  <span className={cn("relative text-[10.5px] font-medium tracking-wide transition-colors duration-300", active ? "text-ink" : "text-foreground/55")}>
+                  <span className={cn("relative text-[11px] font-semibold transition-colors duration-300", active ? "text-ink" : "text-foreground/60")}>
                     {item.short || item.label}
                   </span>
                 </NavLink>
@@ -185,7 +190,7 @@ function MobileDock() {
                 <motion.span layoutId="dock-pill" transition={SPRING} className="glass-gold absolute inset-0 rounded-full" />
               )}
               <MoreHorizontal className={cn("relative h-5 w-5", moreActive ? "text-ink" : "text-foreground/70")} />
-              <span className={cn("relative text-[10.5px] font-medium tracking-wide", moreActive ? "text-ink" : "text-foreground/55")}>Mais</span>
+              <span className={cn("relative text-[11px] font-semibold", moreActive ? "text-ink" : "text-foreground/60")}>Mais</span>
             </button>
           </div>
         </LayoutGroup>
@@ -209,7 +214,7 @@ function MobileDock() {
                   )}
                 >
                   <Icon className="h-5 w-5" strokeWidth={1.7} />
-                  <span className="text-[15px]">{item.label}</span>
+                  <span className="text-[15px] font-semibold">{item.label}</span>
                 </NavLink>
               );
             })}
@@ -220,7 +225,7 @@ function MobileDock() {
             </span>
             <button
               onClick={async () => { await signOut(); navigate("/entrar", { replace: true }); }}
-              className="flex items-center gap-2 rounded-full px-4 py-2 text-sm text-foreground/80 hover:bg-white/[0.06]"
+              className="flex items-center gap-2 rounded-full px-4 py-2 text-sm text-foreground/80 hover:bg-tint/[0.06]"
             >
               <LogOut className="h-4 w-4" /> Sair
             </button>

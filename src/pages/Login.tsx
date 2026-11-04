@@ -4,6 +4,7 @@ import { motion } from "framer-motion";
 import { ArrowLeft, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Ambient } from "@/components/brand/Ambient";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { Logo } from "@/components/brand/Logo";
 import { Button } from "@/components/ui/button";
 import { PasswordField } from "@/components/PasswordField";
@@ -39,6 +40,7 @@ export default function Login() {
   return (
     <div className="relative flex min-h-[100dvh] flex-col items-center justify-center px-5 pb-[calc(var(--safe-bottom)+24px)] pt-[calc(var(--safe-top)+24px)]">
       <Ambient />
+      <ThemeToggle className="absolute right-4 top-[calc(var(--safe-top)+16px)] z-10" />
 
       <motion.div
         initial={{ opacity: 0, y: 14, filter: "blur(8px)" }}

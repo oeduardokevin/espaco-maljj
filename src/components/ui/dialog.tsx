@@ -20,7 +20,7 @@ const DialogOverlay = React.forwardRef<
     ref={ref}
     data-sheet-overlay=""
     className={cn(
-      "fixed inset-0 z-50 bg-black/55 backdrop-blur-[6px] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
+      "fixed inset-0 z-50 bg-[hsl(var(--overlay)/0.35)] dark:bg-black/55 backdrop-blur-[6px] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
       className,
     )}
     {...props}
@@ -109,7 +109,7 @@ const DialogContent = React.forwardRef<
         {/* Zona de arraste (alça) — só no mobile. Área ampla e central. */}
         {!hideGrab && (
           <div onPointerDown={onHandleDown} className="absolute left-1/2 top-0 z-[55] flex h-12 w-1/2 -translate-x-1/2 touch-none items-start justify-center pt-2.5 sm:hidden" aria-hidden>
-            <div className="h-1.5 w-10 rounded-full bg-white/25" />
+            <div className="h-1.5 w-10 rounded-full bg-tint/25" />
           </div>
         )}
         {children}
@@ -137,7 +137,7 @@ const DialogTitle = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Title
     ref={ref}
-    className={cn("font-display text-2xl leading-tight tracking-wide text-foreground", className)}
+    className={cn("text-xl font-bold leading-tight tracking-tight text-foreground", className)}
     {...props}
   />
 ));

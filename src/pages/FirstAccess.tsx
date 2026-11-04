@@ -3,6 +3,7 @@ import { Navigate, useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowRight, Check } from "lucide-react";
 import { Ambient } from "@/components/brand/Ambient";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { Mark } from "@/components/brand/Logo";
 import { Button } from "@/components/ui/button";
 import { ChangePasswordForm } from "@/components/ChangePasswordForm";
@@ -31,12 +32,13 @@ export default function FirstAccess() {
   return (
     <div className="relative flex min-h-[100dvh] items-center justify-center px-5 pb-[calc(var(--safe-bottom)+24px)] pt-[calc(var(--safe-top)+24px)]">
       <Ambient />
+      <ThemeToggle className="absolute right-4 top-[calc(var(--safe-top)+16px)] z-10" />
       <div className="w-full max-w-[420px]">
         <div className="mb-8 flex items-center justify-center gap-2">
           {[0, 1].map((i) => (
             <span
               key={i}
-              className={`h-1.5 rounded-full transition-all duration-500 ease-liquid ${step >= i ? "w-8 bg-gold" : "w-4 bg-white/15"}`}
+              className={`h-1.5 rounded-full transition-all duration-500 ease-liquid ${step >= i ? "w-8 bg-gold" : "w-4 bg-tint/15"}`}
             />
           ))}
         </div>

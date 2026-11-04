@@ -13,7 +13,7 @@ export function PageFallback() {
 /** Tela cheia enquanto a sessão é lida do aparelho. */
 export function BootScreen() {
   return (
-    <div className="fixed inset-0 grid place-items-center bg-ink">
+    <div className="fixed inset-0 grid place-items-center bg-background">
       <img src="/brand/marca-maljj.svg" alt="" className="w-11 animate-pulse opacity-90" />
     </div>
   );

@@ -9,7 +9,7 @@ export function EmptyState({
       <div className="glass mb-5 grid h-14 w-14 place-items-center rounded-2xl text-gold-soft">
         <Icon className="h-6 w-6" strokeWidth={1.5} />
       </div>
-      <p className="font-display text-2xl tracking-wide text-foreground">{title}</p>
+      <p className="text-lg font-bold tracking-tight text-foreground">{title}</p>
       {text && <p className="mt-2 max-w-sm text-[15px] leading-relaxed text-muted-foreground">{text}</p>}
       {action && <div className="mt-6">{action}</div>}
     </div>

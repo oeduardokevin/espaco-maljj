@@ -8,19 +8,19 @@ const GRAIN =
 
 export function Ambient({ intensity = 1 }: { intensity?: number }) {
   return (
-    <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-ink">
+    <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-background">
       <div
         className="absolute -left-[20%] -top-[25%] h-[75vmax] w-[75vmax] animate-drift rounded-full"
         style={{
           opacity: 0.8 * intensity,
-          background: "radial-gradient(closest-side, rgb(198 156 56 / 0.32), rgb(198 156 56 / 0.08) 55%, transparent)",
+          background: "radial-gradient(closest-side, var(--amb-a), transparent 72%)",
         }}
       />
       <div
         className="absolute -bottom-[30%] -right-[25%] h-[80vmax] w-[80vmax] animate-drift-slow rounded-full"
         style={{
           opacity: 0.7 * intensity,
-          background: "radial-gradient(closest-side, rgb(140 106 31 / 0.35), rgb(140 106 31 / 0.06) 60%, transparent)",
+          background: "radial-gradient(closest-side, var(--amb-b), transparent 75%)",
         }}
       />
       <div
@@ -28,12 +28,12 @@ export function Ambient({ intensity = 1 }: { intensity?: number }) {
         style={{
           opacity: 0.45 * intensity,
           animationDelay: "-9s",
-          background: "radial-gradient(closest-side, rgb(236 210 141 / 0.18), transparent)",
+          background: "radial-gradient(closest-side, var(--amb-c), transparent)",
         }}
       />
-      {/* vinheta e granulado: tiram o aspecto "digital" do preto chapado */}
-      <div className="absolute inset-0" style={{ background: "radial-gradient(120% 90% at 50% 0%, transparent 40%, rgb(0 0 0 / 0.55))" }} />
-      <div className="absolute inset-0 opacity-[0.035] mix-blend-overlay" style={{ backgroundImage: GRAIN }} />
+      {/* vinheta (só no escuro) e granulado: tiram o aspecto "digital" do fundo chapado */}
+      <div className="absolute inset-0" style={{ background: "radial-gradient(120% 90% at 50% 0%, transparent 40%, var(--amb-vignette))" }} />
+      <div className="absolute inset-0 opacity-[0.05] mix-blend-overlay dark:opacity-[0.035]" style={{ backgroundImage: GRAIN }} />
     </div>
   );
 }

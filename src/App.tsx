@@ -5,6 +5,7 @@ import { MotionConfig } from "framer-motion";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider, useAuth } from "@/hooks/useAuth";
+import { ThemeProvider } from "@/hooks/useTheme";
 import { BootScreen } from "@/components/layout/PageFallback";
 import { Button } from "@/components/ui/button";
 import { isStandalonePWA } from "@/lib/pwa";
@@ -73,6 +74,7 @@ function PublicRoot() {
 
 export default function App() {
   return (
+    <ThemeProvider>
     <QueryClientProvider client={queryClient}>
       <MotionConfig reducedMotion="user">
         <TooltipProvider delayDuration={300}>
@@ -110,6 +112,7 @@ export default function App() {
         </TooltipProvider>
       </MotionConfig>
     </QueryClientProvider>
+    </ThemeProvider>
   );
 }
 

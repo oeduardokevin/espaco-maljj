@@ -11,7 +11,7 @@ export function StatCard({
         <span className="label">{label}</span>
         {Icon && <Icon className="h-4 w-4 text-gold/80" strokeWidth={1.6} />}
       </div>
-      <div className="tabular mt-3 text-[28px] font-light leading-none tracking-tight text-foreground lg:text-[32px]">{value}</div>
+      <div className="tabular mt-3 text-[26px] font-bold leading-none tracking-tight text-foreground lg:text-[30px]">{value}</div>
       {hint && <div className="mt-2 text-[13px] text-muted-foreground">{hint}</div>}
     </div>
   );

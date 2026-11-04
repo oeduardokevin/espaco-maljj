@@ -13,9 +13,9 @@ const buttonVariants = cva(
         default: "glass-gold font-semibold hover:brightness-110",
         destructive: "bg-destructive/90 text-destructive-foreground hover:bg-destructive",
         // Vidro claro — ação secundária.
-        outline: "glass text-foreground hover:bg-white/[0.08]",
-        secondary: "bg-white/[0.06] text-foreground hover:bg-white/[0.1]",
-        ghost: "text-foreground/80 hover:bg-white/[0.06] hover:text-foreground",
+        outline: "glass text-foreground hover:bg-tint/[0.08]",
+        secondary: "bg-tint/[0.06] text-foreground hover:bg-tint/[0.1]",
+        ghost: "text-foreground/80 hover:bg-tint/[0.06] hover:text-foreground",
         link: "rounded-md text-gold-soft underline-offset-4 hover:underline",
       },
       size: {

@@ -1,7 +1,7 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
 import "@fontsource/italiana/400.css";
-import "@fontsource-variable/jost";
+import "@fontsource-variable/manrope";
 import "./index.css";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { isChunkLoadError, reloadForStaleChunk } from "./lib/chunkReload";

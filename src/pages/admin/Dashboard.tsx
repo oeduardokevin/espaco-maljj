@@ -29,7 +29,7 @@ export default function Dashboard() {
             <span className="label">Próximo evento</span>
             <CalendarHeart className="h-4 w-4 text-gold/80" strokeWidth={1.6} />
           </div>
-          <p className="mt-6 font-display text-[26px] leading-tight tracking-wide text-foreground/90">Nenhuma reserva carregada ainda</p>
+          <p className="mt-5 text-xl font-bold tracking-tight text-foreground">Nenhuma reserva carregada ainda</p>
           <p className="mt-2 max-w-md text-[15px] text-muted-foreground">
             As 215 reservas do PDF entram na próxima etapa. Aí este cartão mostra quem vem, a data, o horário e quanto falta receber.
           </p>

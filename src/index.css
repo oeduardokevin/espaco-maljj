@@ -4,54 +4,114 @@
 
 /* ==========================================================================
    Espaço Maljj — sistema visual
-   Preto profundo + dourado da logo (#C69C38), com "vidro líquido":
-   camadas translúcidas que desfocam o que está atrás, borda fina com reflexo
-   dourado e brilho no topo. O vidro fica só nas camadas principais
-   (navegação, cabeçalho, janelas, cartões de destaque) para o celular
-   continuar leve; listas são sólidas.
+   Dois temas com a mesma identidade (dourado da logo, #C69C38):
+     • Claro (padrão): pérola quente, texto quase preto, vidro branco leitoso.
+     • Escuro: preto da logo, texto creme, vidro fumê com borda dourada.
+   "Vidro líquido": camadas translúcidas que desfocam o fundo, borda fina com
+   reflexo e brilho no topo. Só nas camadas principais (navegação, cabeçalho,
+   janelas, cartões de destaque) para o celular continuar leve.
    ========================================================================== */
 
 @layer base {
   :root {
-    color-scheme: dark;
+    color-scheme: light;
 
-    /* Marca */
+    /* Marca (iguais nos dois temas) */
     --gold: 42 56% 50%;          /* #C69C38 — medido na logo */
-    --gold-soft: 43 64% 68%;     /* realce em texto pequeno */
-    --gold-deep: 41 64% 34%;     /* sombras/gradiente */
-    --ink: 0 0% 4.3%;            /* #0B0B0B — fundo da logo */
-    --ink-2: 30 4% 7.5%;
-    --ink-3: 30 4% 11%;
+    --gold-deep: 41 64% 34%;
+    --ink: 0 0% 4.3%;            /* #0B0B0B — texto sobre o dourado */
 
-    /* shadcn */
-    --background: var(--ink);
-    --foreground: 39 37% 92%;     /* #F2EDE4 */
-    --card: var(--ink-2);
+    /* Tema claro */
+    --background: 40 22% 96.5%;  /* pérola #F8F6F2 */
+    --foreground: 30 12% 10%;    /* #1C1915 */
+    --card: 0 0% 100%;
     --card-foreground: var(--foreground);
-    --popover: 30 4% 8%;
+    --surface: 0 0% 100%;
+    --surface-2: 40 20% 98%;
+    --popover: 0 0% 100%;
     --popover-foreground: var(--foreground);
     --primary: var(--gold);
     --primary-foreground: var(--ink);
-    --secondary: 30 4% 13%;
+    --secondary: 40 14% 92%;
     --secondary-foreground: var(--foreground);
-    --muted: 30 4% 12%;
-    --muted-foreground: 38 9% 62%;
-    --accent: 40 20% 14%;
+    --muted: 40 14% 93%;
+    --muted-foreground: 30 6% 38%;
+    --accent: 42 45% 92%;
     --accent-foreground: var(--foreground);
-    --destructive: 2 72% 58%;
+    --destructive: 2 68% 48%;
     --destructive-foreground: 0 0% 100%;
-    --success: 148 42% 52%;
-    --warning: 36 92% 58%;
-    --border: 36 8% 17%;
-    --input: 36 8% 20%;
+    --success: 152 52% 32%;
+    --warning: 32 92% 42%;
+    --border: 36 16% 86%;
+    --input: 36 14% 82%;
     --ring: var(--gold);
     --radius: 18px;
 
-    /* Vidro */
-    --glass-tint: 255 255 255;
+    /* Dourado para TEXTO: mais fechado no claro para dar contraste */
+    --gold-soft: 41 70% 32%;
+    /* Sobreposição neutra (hover, trilhas, alças): escura no claro, clara no escuro */
+    --tint: 40 30 10;
+    --field: 0 0% 100%;
+    --overlay: 30 20% 8%;
+
+    /* Vidro claro */
+    --glass-bg: rgb(255 255 255 / 0.58);
+    --glass-bg-strong: rgb(255 255 255 / 0.84);
+    --glass-blur: 22px;
+    --glass-sheen: rgb(255 255 255 / 0.65);
+    --glass-rim: linear-gradient(
+      160deg,
+      rgb(255 255 255 / 0.95),
+      rgb(255 255 255 / 0.35) 30%,
+      rgb(198 156 56 / 0.14) 65%,
+      rgb(198 156 56 / 0.42)
+    );
+    --glass-shadow:
+      0 1px 0 0 rgb(255 255 255 / 0.9) inset,
+      0 18px 40px -22px rgb(70 50 10 / 0.28),
+      0 2px 6px -2px rgb(70 50 10 / 0.10);
+
+    /* Luzes do fundo */
+    --amb-a: rgb(198 156 56 / 0.30);
+    --amb-b: rgb(214 178 94 / 0.26);
+    --amb-c: rgb(236 210 141 / 0.30);
+    --amb-vignette: transparent;
+
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  .dark {
+    color-scheme: dark;
+
+    --background: var(--ink);
+    --foreground: 39 37% 92%;    /* #F2EDE4 */
+    --card: 30 4% 7.5%;
+    --card-foreground: var(--foreground);
+    --surface: 30 4% 11%;
+    --surface-2: 30 4% 7.5%;
+    --popover: 30 4% 8%;
+    --popover-foreground: var(--foreground);
+    --secondary: 30 4% 13%;
+    --secondary-foreground: var(--foreground);
+    --muted: 30 4% 12%;
+    --muted-foreground: 38 10% 66%;
+    --accent: 40 20% 14%;
+    --accent-foreground: var(--foreground);
+    --destructive: 2 72% 60%;
+    --success: 148 42% 52%;
+    --warning: 36 92% 58%;
+    --border: 36 8% 18%;
+    --input: 36 8% 22%;
+
+    --gold-soft: 43 64% 68%;
+    --tint: 255 255 255;
+    --field: 0 0% 0% / 0.3;
+    --overlay: 0 0% 0%;
+
     --glass-bg: rgb(20 17 12 / 0.42);
     --glass-bg-strong: rgb(14 12 9 / 0.66);
-    --glass-blur: 22px;
+    --glass-sheen: rgb(255 255 255 / 0.05);
     --glass-rim: linear-gradient(
       160deg,
       rgb(255 255 255 / 0.20),
@@ -65,8 +125,10 @@
       0 18px 40px -18px rgb(0 0 0 / 0.75),
       0 2px 8px -2px rgb(0 0 0 / 0.45);
 
-    --safe-top: env(safe-area-inset-top, 0px);
-    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --amb-a: rgb(198 156 56 / 0.30);
+    --amb-b: rgb(140 106 31 / 0.30);
+    --amb-c: rgb(236 210 141 / 0.14);
+    --amb-vignette: rgb(0 0 0 / 0.55);
   }
 
   * {
@@ -80,15 +142,14 @@
   }
 
   body {
-    @apply bg-background font-sans text-foreground antialiased;
-    font-feature-settings: "ss01", "tnum" 0;
+    @apply bg-background font-sans text-[15px] leading-relaxed text-foreground antialiased;
     min-height: 100dvh;
     overscroll-behavior-y: none;
+    transition: background-color 0.4s ease, color 0.4s ease;
   }
 
   ::selection {
-    background: hsl(var(--gold) / 0.35);
-    color: hsl(var(--foreground));
+    background: hsl(var(--gold) / 0.3);
   }
 
   input,
@@ -109,10 +170,9 @@
     outline-offset: 2px;
   }
 
-  /* Barra de rolagem discreta */
   * {
     scrollbar-width: thin;
-    scrollbar-color: hsl(var(--gold) / 0.25) transparent;
+    scrollbar-color: hsl(var(--gold) / 0.3) transparent;
   }
 }
 
@@ -130,28 +190,28 @@
 
   .glass {
     background:
-      linear-gradient(180deg, rgb(255 255 255 / 0.05), rgb(255 255 255 / 0.012) 42%, rgb(198 156 56 / 0.025)),
+      linear-gradient(180deg, var(--glass-sheen), transparent 45%),
       var(--glass-bg);
   }
 
   .glass-strong {
     background:
-      linear-gradient(180deg, rgb(255 255 255 / 0.06), rgb(255 255 255 / 0.01) 50%),
+      linear-gradient(180deg, var(--glass-sheen), transparent 50%),
       var(--glass-bg-strong);
   }
 
   .glass-gold {
     background:
-      radial-gradient(120% 140% at 30% 0%, rgb(226 197 121 / 0.55), transparent 55%),
-      linear-gradient(180deg, rgb(198 156 56 / 0.92), rgb(140 106 31 / 0.92));
+      radial-gradient(120% 140% at 30% 0%, rgb(236 210 141 / 0.6), transparent 55%),
+      linear-gradient(180deg, rgb(206 164 64), rgb(160 122 38));
     color: hsl(var(--ink));
     box-shadow:
-      0 1px 0 0 rgb(255 240 200 / 0.55) inset,
-      0 -1px 0 0 rgb(0 0 0 / 0.25) inset,
-      0 10px 28px -10px rgb(198 156 56 / 0.55);
+      0 1px 0 0 rgb(255 240 200 / 0.6) inset,
+      0 -1px 0 0 rgb(0 0 0 / 0.18) inset,
+      0 10px 26px -12px rgb(160 122 38 / 0.6);
   }
 
-  /* Borda com reflexo: um anel de 1px em gradiente (branco em cima, dourado embaixo). */
+  /* Borda com reflexo: anel de 1px em gradiente (claro em cima, dourado embaixo). */
   .glass::before,
   .glass-strong::before {
     content: "";
@@ -167,38 +227,16 @@
     z-index: -1;
   }
 
-  /* Brilho especular no topo, como luz batendo numa lâmina curva. */
-  .glass::after,
-  .glass-strong::after {
-    content: "";
-    position: absolute;
-    inset: 1px 1px auto 1px;
-    height: 46%;
-    border-radius: inherit;
-    border-bottom-left-radius: 50% 18%;
-    border-bottom-right-radius: 50% 18%;
-    background: linear-gradient(180deg, rgb(255 255 255 / 0.045), transparent);
-    pointer-events: none;
-    z-index: -1;
-  }
-
   /* Superfície sólida (listas e conteúdo longo): leve, sem desfoque. */
   .surface {
-    background: linear-gradient(180deg, hsl(var(--ink-3) / 0.72), hsl(var(--ink-2) / 0.72));
+    background: linear-gradient(180deg, hsl(var(--surface)), hsl(var(--surface-2)));
     border: 1px solid hsl(var(--border));
-    box-shadow: 0 1px 0 0 rgb(255 255 255 / 0.035) inset;
+    box-shadow: 0 1px 2px rgb(var(--tint) / 0.04);
   }
 
-  /* ── Texto ──────────────────────────────────────────────────────────── */
-  .text-gold-grad {
-    background: linear-gradient(180deg, #ecd28d 0%, #c69c38 55%, #9c7425 100%);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-  }
-
+  /* Rótulo de campo/cartão: frase normal, sem caixa alta, fácil de ler. */
   .label {
-    @apply text-[11px] font-medium uppercase tracking-label text-muted-foreground;
+    @apply text-[13px] font-semibold text-muted-foreground;
   }
 
   .hairline {
@@ -208,16 +246,16 @@
 
   /* Campo de formulário no padrão do sistema */
   .field {
-    @apply h-12 w-full rounded-xl border border-input bg-black/30 px-4 text-[16px] text-foreground outline-none transition-colors duration-200 placeholder:text-muted-foreground/60;
-    box-shadow: 0 1px 0 0 rgb(255 255 255 / 0.03) inset;
+    @apply h-12 w-full rounded-xl border border-input px-4 text-[16px] text-foreground outline-none transition-[border-color,box-shadow,background-color] duration-200 placeholder:text-muted-foreground/70;
+    background-color: hsl(var(--field));
   }
   .field:focus {
-    @apply border-gold/60 bg-black/40;
-    box-shadow: 0 0 0 4px hsl(var(--gold) / 0.12);
+    @apply border-gold/70;
+    box-shadow: 0 0 0 4px hsl(var(--gold) / 0.14);
   }
 
   .skeleton {
-    background: linear-gradient(90deg, rgb(255 255 255 / 0.03), rgb(255 255 255 / 0.08), rgb(255 255 255 / 0.03));
+    background: linear-gradient(90deg, rgb(var(--tint) / 0.04), rgb(var(--tint) / 0.09), rgb(var(--tint) / 0.04));
     background-size: 200% 100%;
     @apply animate-shimmer rounded-lg;
   }
@@ -231,11 +269,11 @@
   .no-scrollbar::-webkit-scrollbar { display: none; }
 }
 
-/* Navegador sem desfoque: vidro vira superfície escura sólida. */
+/* Navegador sem desfoque: vidro vira superfície sólida. */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .glass,
   .glass-strong {
-    background: hsl(var(--ink-3) / 0.96);
+    background: hsl(var(--surface));
   }
 }
 
@@ -245,7 +283,7 @@
   .glass-strong {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
-    background: hsl(var(--ink-3));
+    background: hsl(var(--surface));
   }
 }
 

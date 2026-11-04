@@ -44,7 +44,7 @@ export function StrengthBar({ value }: { value: string }) {
             key={i}
             className={cn(
               "h-1 flex-1 rounded-full transition-colors duration-500",
-              score >= i ? (score === 1 ? "bg-destructive/80" : score === 2 ? "bg-gold/80" : "bg-success/80") : "bg-white/10",
+              score >= i ? (score === 1 ? "bg-destructive/80" : score === 2 ? "bg-gold/80" : "bg-success/80") : "bg-tint/10",
             )}
           />
         ))}

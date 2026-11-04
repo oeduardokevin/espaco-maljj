@@ -14,8 +14,8 @@ export default {
       fontFamily: {
         // Italiana: serifa fina de alto contraste, conversa com a logo art déco.
         display: ['"Italiana"', "Georgia", "serif"],
-        // Jost: geométrica de inspiração anos 20, limpa e muito legível em telas pequenas.
-        sans: ['"Jost Variable"', '"Jost"', "system-ui", "sans-serif"],
+        // Manrope: sem serifa de leitura fácil (x-height alta, números claros) para todo o texto.
+        sans: ['"Manrope Variable"', '"Manrope"', "system-ui", "sans-serif"],
       },
       colors: {
         border: "hsl(var(--border))",
@@ -58,11 +58,10 @@ export default {
           soft: "hsl(var(--gold-soft))",
           deep: "hsl(var(--gold-deep))",
         },
-        ink: {
-          DEFAULT: "hsl(var(--ink))",
-          2: "hsl(var(--ink-2))",
-          3: "hsl(var(--ink-3))",
-        },
+        ink: "hsl(var(--ink))",
+        surface: "hsl(var(--surface))",
+        // sobreposição neutra que se adapta ao tema (hover, trilhas, alças)
+        tint: "rgb(var(--tint) / <alpha-value>)",
       },
       borderRadius: {
         lg: "var(--radius)",
@@ -72,7 +71,7 @@ export default {
         "2xl": "calc(var(--radius) + 10px)",
       },
       letterSpacing: {
-        label: "0.14em",
+        label: "0.08em",
       },
       transitionTimingFunction: {
         // Curva "líquida": sai rápido e assenta devagar.

@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { MessageCircle } from "lucide-react";
 import { Ambient } from "@/components/brand/Ambient";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { Logo } from "@/components/brand/Logo";
 import { Button } from "@/components/ui/button";
 import { VENUE, whatsappLink } from "@/lib/venue";
@@ -16,6 +17,7 @@ export default function PublicHome() {
   return (
     <div className="relative flex min-h-[100dvh] flex-col items-center justify-center px-6 text-center">
       <Ambient />
+      <ThemeToggle className="absolute right-4 top-[calc(var(--safe-top)+16px)] z-10" />
       <motion.div
         initial={{ opacity: 0, y: 16, filter: "blur(10px)" }}
         animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
@@ -49,7 +51,7 @@ export default function PublicHome() {
 
       <Link
         to="/entrar"
-        className="absolute bottom-[calc(var(--safe-bottom)+20px)] text-xs tracking-label text-muted-foreground/60 uppercase transition-colors hover:text-muted-foreground"
+        className="absolute bottom-[calc(var(--safe-bottom)+20px)] text-sm font-medium text-muted-foreground/80 transition-colors hover:text-muted-foreground"
       >
         Área da equipe
       </Link>

@@ -16,9 +16,9 @@ export default function Reports() {
             <div className="glass mb-5 grid h-11 w-11 place-items-center rounded-xl text-gold-soft">
               <FileText className="h-5 w-5" strokeWidth={1.6} />
             </div>
-            <p className="font-display text-2xl tracking-wide">{r.title}</p>
+            <p className="text-lg font-bold tracking-tight">{r.title}</p>
             <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">{r.text}</p>
-            <p className="mt-5 inline-flex items-center gap-2 text-xs uppercase tracking-label text-gold/70">
+            <p className="mt-5 inline-flex items-center gap-2 text-xs font-semibold text-gold-soft/80">
               <FileBarChart className="h-3.5 w-3.5" /> Disponível na etapa 7
             </p>
           </div>
