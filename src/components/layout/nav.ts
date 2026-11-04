@@ -1,5 +1,5 @@
 import {
-  LayoutDashboard, Sun, Users, FileSignature, CalendarDays, Wallet, FileBarChart, Settings,
+  LayoutDashboard, Users, FileSignature, CalendarDays, Wallet, FileBarChart, Settings,
   type LucideIcon,
 } from "lucide-react";
 
@@ -11,10 +11,9 @@ export interface NavItem {
   end?: boolean;
 }
 
-/** As 8 abas do painel — nada além disso (seção 5 do projeto). */
+/** Abas do painel (a aba "Hoje" foi retirada a pedido). */
 export const NAV: NavItem[] = [
   { to: "/admin", label: "Dashboard", short: "Início", icon: LayoutDashboard, end: true },
-  { to: "/admin/hoje", label: "Hoje", icon: Sun },
   { to: "/admin/agenda", label: "Agenda", icon: CalendarDays },
   { to: "/admin/contratos", label: "Contratos", icon: FileSignature },
   { to: "/admin/clientes", label: "Clientes", icon: Users },
@@ -24,7 +23,7 @@ export const NAV: NavItem[] = [
 ];
 
 /** Barra inferior do celular: 4 atalhos + "Mais". */
-export const MOBILE_PRIMARY = ["/admin", "/admin/hoje", "/admin/agenda", "/admin/contratos"];
+export const MOBILE_PRIMARY = ["/admin", "/admin/agenda", "/admin/contratos", "/admin/clientes"];
 
 export function isActive(pathname: string, item: NavItem): boolean {
   return item.end ? pathname === item.to : pathname === item.to || pathname.startsWith(item.to + "/");

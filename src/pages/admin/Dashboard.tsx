@@ -49,7 +49,7 @@ export default function Dashboard() {
         <EmptyState
           icon={Sparkles}
           title="Painel pronto para receber os dados"
-          text="Login, perfis e as 8 abas já funcionam. Na etapa 2 entram o banco completo e a importação das reservas."
+          text="Login, perfis e as abas já funcionam. Na etapa 2 entram o banco completo e a importação das reservas."
         />
       </motion.div>
 

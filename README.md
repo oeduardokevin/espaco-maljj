@@ -38,7 +38,7 @@ VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
 ```
 src/
   pages/            telas públicas (site, login, primeiro acesso)
-  pages/admin/      as 8 abas do painel
+  pages/admin/      as abas do painel
   components/       layout, marca, componentes de tela
   components/ui/    base shadcn/ui no estilo Maljj (vidro + dourado)
   hooks/useAuth     sessão lida do aparelho + perfil da equipe

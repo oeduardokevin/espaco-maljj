@@ -16,7 +16,6 @@ const Login = lazy(() => import("@/pages/Login"));
 const FirstAccess = lazy(() => import("@/pages/FirstAccess"));
 const NotFound = lazy(() => import("@/pages/NotFound"));
 const Dashboard = lazy(() => import("@/pages/admin/Dashboard"));
-const Today = lazy(() => import("@/pages/admin/Today"));
 const Agenda = lazy(() => import("@/pages/admin/Agenda"));
 const Contracts = lazy(() => import("@/pages/admin/Contracts"));
 const Clients = lazy(() => import("@/pages/admin/Clients"));
@@ -94,7 +93,6 @@ export default function App() {
                     element={<RequireStaff><AdminLayout /></RequireStaff>}
                   >
                     <Route index element={<Dashboard />} />
-                    <Route path="hoje" element={<Today />} />
                     <Route path="agenda" element={<Agenda />} />
                     <Route path="contratos" element={<Contracts />} />
                     <Route path="clientes" element={<Clients />} />
