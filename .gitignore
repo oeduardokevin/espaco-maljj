@@ -14,3 +14,8 @@ dist-ssr
 supabase/.temp/
 vite.config.ts.timestamp-*.mjs
 _to_delete/
+
+# Importação: arquivos gerados com dados pessoais de clientes — nunca versionar
+scripts/importacao/saida/
+scripts/importacao/*.json
+scripts/importacao/*.sql

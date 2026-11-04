@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { motion } from "framer-motion";
 import { Loader2, KeyRound, UserRound, Palette, Sun, Moon, CalendarCog, Banknote, FileText, BellRing, CalendarSync, DatabaseBackup } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -8,10 +10,18 @@ import { ChangePasswordForm } from "@/components/ChangePasswordForm";
 import { useAuth } from "@/hooks/useAuth";
 import { useTheme } from "@/hooks/useTheme";
 import { cn } from "@/lib/utils";
+import { PricesSettings } from "@/components/settings/PricesSettings";
+import { HolidaysSettings } from "@/components/settings/HolidaysSettings";
+
+const TABS = [
+  { id: "conta", label: "Conta", icon: UserRound },
+  { id: "valores", label: "Valores", icon: Banknote },
+  { id: "feriados", label: "Feriados", icon: CalendarCog },
+  { id: "aparencia", label: "Aparência", icon: Palette },
+] as const;
+type TabId = (typeof TABS)[number]["id"];
 
 const UPCOMING = [
-  { icon: Banknote, title: "Valores e adicionais", text: "Diária, fim de semana/feriado, gás, fliperama, pacotes", stage: 2 },
-  { icon: CalendarCog, title: "Feriados", text: "Nacionais automáticos + estaduais e municipais", stage: 2 },
   { icon: FileText, title: "Modelo do contrato e regras", text: "Importar modelo novo, editar cláusulas", stage: 4 },
   { icon: CalendarSync, title: "Google Agenda", text: "Conexão, alerta de desconexão e reconectar", stage: 6 },
   { icon: DatabaseBackup, title: "Backup", text: "Automático a cada 15 dias + gerar agora", stage: 7 },
@@ -35,6 +45,9 @@ function Section({ icon: Icon, title, children }: { icon: typeof UserRound; titl
 export default function Settings() {
   const { profile, refreshProfile } = useAuth();
   const { theme, setTheme } = useTheme();
+  const [params, setParams] = useSearchParams();
+  const tab = (TABS.some((t) => t.id === params.get("aba")) ? params.get("aba") : "conta") as TabId;
+  const setTab = (id: TabId) => setParams(id === "conta" ? {} : { aba: id }, { replace: true });
   const [name, setName] = useState(profile?.full_name || "");
   const [saving, setSaving] = useState(false);
 
@@ -56,6 +69,32 @@ export default function Settings() {
     <>
       <PageHeader title="Configurações" subtitle="Sua conta e as regras do espaço" />
 
+      <div className="no-scrollbar -mx-4 mb-5 overflow-x-auto px-4">
+        <div className="glass inline-flex rounded-full p-1">
+          {TABS.map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              onClick={() => setTab(id)}
+              className={cn(
+                "relative flex h-10 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[14px] font-semibold transition-colors sm:px-4",
+                tab === id ? "text-ink" : "text-foreground/70 hover:text-foreground",
+              )}
+            >
+              {tab === id && (
+                <motion.span layoutId="settings-tab" className="glass-gold absolute inset-0 rounded-full" transition={{ type: "spring", stiffness: 500, damping: 38 }} />
+              )}
+              <Icon className="relative hidden h-4 w-4 sm:block" />
+              <span className="relative">{label}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {tab === "valores" && <PricesSettings />}
+      {tab === "feriados" && <HolidaysSettings />}
+
+      {tab === "conta" && (
+      <>
       <div className="grid gap-3 lg:grid-cols-2">
         <Section icon={UserRound} title="Minha conta">
           <div className="space-y-4">
@@ -84,7 +123,11 @@ export default function Settings() {
         </Section>
       </div>
 
-      <div className="mt-3">
+      </>
+      )}
+
+      {tab === "aparencia" && (
+      <div>
         <Section icon={Palette} title="Aparência">
           <p className="mb-4 text-sm text-muted-foreground">Vale para este aparelho. O botão de sol e lua no topo faz a mesma troca.</p>
           <div className="grid grid-cols-2 gap-2 sm:max-w-md">
@@ -106,7 +149,10 @@ export default function Settings() {
           </div>
         </Section>
       </div>
+      )}
 
+      {tab === "conta" && (
+      <>
       <h3 className="label mb-3 mt-8">Próximas etapas</h3>
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {UPCOMING.map(({ icon: Icon, title, text, stage }) => (
@@ -120,6 +166,8 @@ export default function Settings() {
           </div>
         ))}
       </div>
+      </>
+      )}
     </>
   );
 }

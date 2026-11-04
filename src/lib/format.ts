@@ -1,0 +1,74 @@
+import type { PaymentStatus, ReservationKind } from "./types";
+
+export const brl = (v: number | null | undefined) =>
+  v == null ? "—" : Number(v).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+export const brlShort = (v: number) =>
+  v >= 1000 ? `R$ ${(v / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} mil` : brl(v);
+
+export function formatPhone(p?: string | null): string {
+  const d = (p || "").replace(/\D/g, "");
+  if (d.length === 11) return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
+  if (d.length === 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
+  return p || "—";
+}
+
+export function formatCpf(c?: string | null): string {
+  const d = (c || "").replace(/\D/g, "");
+  return d.length === 11 ? `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9)}` : c || "—";
+}
+
+/** Link de WhatsApp (assume Brasil quando vier só com DDD). */
+export function waLink(phone?: string | null, text?: string): string | null {
+  let d = (phone || "").replace(/\D/g, "");
+  if (d.length < 10) return null;
+  if (!d.startsWith("55") || d.length <= 11) d = "55" + d;
+  return `https://wa.me/${d}${text ? `?text=${encodeURIComponent(text)}` : ""}`;
+}
+
+export function dateBR(iso: string, opts: Intl.DateTimeFormatOptions = { day: "2-digit", month: "2-digit", year: "numeric" }) {
+  return new Date(iso + "T12:00:00").toLocaleDateString("pt-BR", opts);
+}
+
+export function dateLong(iso: string) {
+  const s = new Date(iso + "T12:00:00").toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+export const PAYMENT_LABEL: Record<PaymentStatus, string> = {
+  nao_informado: "Pagamento não informado",
+  pendente: "Pagamento pendente",
+  sinal_pago: "Sinal pago",
+  pago: "Pago",
+};
+
+export const PAYMENT_SHORT: Record<PaymentStatus, string> = {
+  nao_informado: "Não informado",
+  pendente: "Pendente",
+  sinal_pago: "Sinal pago",
+  pago: "Pago",
+};
+
+/** Classes de cor por situação do pagamento (funcionam nos dois temas). */
+export const PAYMENT_TONE: Record<PaymentStatus, { chip: string; dot: string }> = {
+  nao_informado: { chip: "bg-tint/[0.06] text-foreground/75 border-tint/15", dot: "bg-foreground/35" },
+  pendente: { chip: "bg-warning/12 text-warning border-warning/30", dot: "bg-warning" },
+  sinal_pago: { chip: "bg-gold/15 text-gold-soft border-gold/40", dot: "bg-gold" },
+  pago: { chip: "bg-success/12 text-success border-success/30", dot: "bg-success" },
+};
+
+export const KIND_LABEL: Record<ReservationKind, string> = {
+  diaria: "Diária",
+  natal: "Pacote de Natal",
+  ano_novo: "Pacote de Ano Novo",
+};
+
+export function timeSlotLabel(slot?: string | null): string {
+  if (!slot) return "Horário não informado";
+  const [a, b] = slot.split("-");
+  return `${a.replace(":00", "h")} às ${b.replace(":00", "h")}`;
+}
+
+export function firstWord(name: string) {
+  return (name || "").trim().split(/\s+/)[0] || name;
+}
