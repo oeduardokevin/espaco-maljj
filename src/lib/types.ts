@@ -63,8 +63,11 @@ export interface Client {
   address_raw: string | null;
   notes: string | null;
   source: string;
+  lead_source: LeadSource | null;
   created_at: string;
 }
+
+export type LeadSource = "instagram" | "whatsapp" | "indicacao" | "google" | "facebook" | "cliente_antigo" | "passou_na_frente" | "outro";
 
 export interface Settings {
   price_weekday: number;

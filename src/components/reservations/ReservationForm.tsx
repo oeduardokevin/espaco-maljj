@@ -17,12 +17,13 @@ import type { Client, ReservationRow } from "@/lib/types";
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 export function ReservationForm({
-  open, onOpenChange, editing, initialDate, onSaved,
+  open, onOpenChange, editing, initialDate, initialClient, onSaved,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
   editing?: ReservationRow | null;
   initialDate?: string;
+  initialClient?: Client | null;
   onSaved?: (id: string) => void;
 }) {
   const qc = useQueryClient();
@@ -57,10 +58,10 @@ export function ReservationForm({
       setCustom(false); setTotal(editing.total_value != null ? String(editing.total_value).replace(".", ",") : "");
       setDue(editing.remaining_due_date ?? ""); setNotes(editing.notes ?? ""); setMakeContract(false);
     } else {
-      setClient(null); setNewClient(null); setQ(""); setKind("diaria"); setDate(initialDate ?? ""); setSlot(null);
+      setClient(initialClient ?? null); setNewClient(null); setQ(""); setKind("diaria"); setDate(initialDate ?? ""); setSlot(null);
       setGas(false); setFlip(false); setCustom(false); setTotal(""); setDue(""); setNotes(""); setMakeContract(true);
     }
-  }, [open, editing, initialDate, clients]);
+  }, [open, editing, initialDate, initialClient, clients]);
 
   // preço pela regra (servidor) e checagem de data
   useEffect(() => {

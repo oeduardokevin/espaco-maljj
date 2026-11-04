@@ -1,4 +1,4 @@
-import type { PaymentStatus, ReservationKind } from "./types";
+import type { LeadSource, PaymentStatus, ReservationKind } from "./types";
 
 export const brl = (v: number | null | undefined) =>
   v == null ? "—" : Number(v).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -71,4 +71,26 @@ export function timeSlotLabel(slot?: string | null): string {
 
 export function firstWord(name: string) {
   return (name || "").trim().split(/\s+/)[0] || name;
+}
+
+export const LEAD_LABEL: Record<LeadSource, string> = {
+  instagram: "Instagram",
+  whatsapp: "WhatsApp",
+  indicacao: "Indicação",
+  google: "Google",
+  facebook: "Facebook",
+  cliente_antigo: "Já foi cliente",
+  passou_na_frente: "Passou na frente",
+  outro: "Outro",
+};
+
+export const SOURCE_LABEL: Record<string, string> = {
+  importacao: "Importado do PDF",
+  site: "Reservou pelo site",
+  painel: "Cadastrado no painel",
+};
+
+export function initials(name: string) {
+  const p = name.trim().split(/\s+/);
+  return ((p[0]?.[0] || "") + (p.length > 1 ? p[p.length - 1][0] : "")).toUpperCase();
 }

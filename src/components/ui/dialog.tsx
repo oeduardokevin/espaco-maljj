@@ -95,6 +95,8 @@ const DialogContent = React.forwardRef<
         className={cn(
           // Base
           "glass-strong fixed z-50 grid gap-5 overflow-x-hidden overflow-y-auto outline-none duration-300",
+          // Conteúdo rola: o anel de reflexo (::before) rolaria junto, então aqui a borda é fixa.
+          "before:hidden border border-b-0 border-gold/35 sm:border-b",
           "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
           // Mobile: bottom sheet (sobe de baixo, cantos arredondados no topo)
           "inset-x-0 bottom-0 w-full max-h-[92dvh] rounded-t-[28px] p-6 pt-6",
