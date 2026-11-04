@@ -27,7 +27,7 @@ export default function Dashboard() {
         <motion.div initial="hidden" animate="show" custom={2} variants={item} className="glass rounded-[26px] p-5 lg:col-span-2 lg:p-6">
           <div className="flex items-center justify-between">
             <span className="label">Próximo evento</span>
-            <CalendarHeart className="h-4 w-4 text-gold/80" strokeWidth={1.6} />
+            <CalendarHeart className="h-4 w-4 text-gold-soft" strokeWidth={1.6} />
           </div>
           <p className="mt-5 text-xl font-bold tracking-tight text-foreground">Nenhuma reserva carregada ainda</p>
           <p className="mt-2 max-w-md text-[15px] text-muted-foreground">

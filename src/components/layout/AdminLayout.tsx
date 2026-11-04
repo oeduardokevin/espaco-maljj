@@ -51,8 +51,7 @@ function Sidebar() {
                   <motion.span
                     layoutId="side-pill"
                     transition={SPRING}
-                    className="glass absolute inset-0 rounded-2xl"
-                    style={{ boxShadow: "0 0 0 1px rgb(198 156 56 / 0.22) inset, 0 8px 24px -12px rgb(198 156 56 / 0.45)" }}
+                    className="pill-active absolute inset-0 rounded-2xl"
                   />
                 )}
                 <Icon className="relative h-[18px] w-[18px]" strokeWidth={active ? 2 : 1.6} />
@@ -210,7 +209,7 @@ function MobileDock() {
                   to={item.to}
                   className={cn(
                     "flex h-24 flex-col justify-between rounded-[22px] p-4 transition-colors",
-                    active ? "glass text-gold-soft" : "surface text-foreground/85 hover:text-foreground",
+                    active ? "pill-active text-gold-soft" : "surface text-foreground/85 hover:text-foreground",
                   )}
                 >
                   <Icon className="h-5 w-5" strokeWidth={1.7} />

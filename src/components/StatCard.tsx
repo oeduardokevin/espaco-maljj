@@ -9,7 +9,7 @@ export function StatCard({
     <div className={cn(glass ? "glass" : "surface", "rounded-[22px] p-4 lg:p-5", className)}>
       <div className="flex items-center justify-between">
         <span className="label">{label}</span>
-        {Icon && <Icon className="h-4 w-4 text-gold/80" strokeWidth={1.6} />}
+        {Icon && <Icon className="h-4 w-4 text-gold-soft" strokeWidth={1.6} />}
       </div>
       <div className="tabular mt-3 text-[26px] font-bold leading-none tracking-tight text-foreground lg:text-[30px]">{value}</div>
       {hint && <div className="mt-2 text-[13px] text-muted-foreground">{hint}</div>}

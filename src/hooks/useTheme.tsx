@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 export type Theme = "light" | "dark";
 
 const KEY = "maljj:tema";
-const META_COLOR: Record<Theme, string> = { light: "#F8F6F2", dark: "#0B0B0B" };
+const META_COLOR: Record<Theme, string> = { light: "#F1ECE3", dark: "#0B0B0B" };
 
 /** Tema salvo neste aparelho; padrão é o claro. */
 function readTheme(): Theme {

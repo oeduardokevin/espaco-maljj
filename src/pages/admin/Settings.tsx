@@ -111,7 +111,7 @@ export default function Settings() {
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {UPCOMING.map(({ icon: Icon, title, text, stage }) => (
           <div key={title} className="surface flex items-start gap-3 rounded-[20px] p-4 opacity-80">
-            <Icon className="mt-0.5 h-[18px] w-[18px] shrink-0 text-gold/70" strokeWidth={1.6} />
+            <Icon className="mt-0.5 h-[18px] w-[18px] shrink-0 text-gold-soft" strokeWidth={1.6} />
             <div className="min-w-0">
               <p className="text-[15px] font-semibold text-foreground">{title}</p>
               <p className="mt-0.5 text-[13px] text-muted-foreground">{text}</p>
