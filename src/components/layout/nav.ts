@@ -1,5 +1,5 @@
 import {
-  LayoutDashboard, Users, FileSignature, CalendarDays, Wallet, FileBarChart, Settings,
+  LayoutDashboard, Users, FileSignature, CalendarDays, Wallet, FileBarChart, Settings, LineChart,
   type LucideIcon,
 } from "lucide-react";
 
@@ -19,6 +19,7 @@ export const NAV: NavItem[] = [
   { to: "/admin/clientes", label: "Clientes", icon: Users },
   { to: "/admin/financeiro", label: "Financeiro", icon: Wallet },
   { to: "/admin/relatorios", label: "Relatórios", icon: FileBarChart },
+  { to: "/admin/metricas", label: "Métricas do site", short: "Métricas", icon: LineChart },
   { to: "/admin/configuracoes", label: "Configurações", icon: Settings },
 ];
 

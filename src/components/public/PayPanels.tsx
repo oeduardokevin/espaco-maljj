@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { track } from "@/lib/track";
 import { motion } from "framer-motion";
 import { Banknote, Copy, Loader2, MessageCircle, QrCode, Upload } from "lucide-react";
 import QRCode from "qrcode";
@@ -59,6 +60,7 @@ export function PixPanel({
     if (up.error) { setUploading(false); return toast.error("Não foi possível enviar. Tente uma foto ou PDF."); }
     const { data: reg, error } = await supabase.rpc("public_register_receipt", { p_token: token, p_path: path, p_mime: file.type, p_size: file.size });
     if (error) { setUploading(false); return toast.error(error.message); }
+    track("comprovante", undefined, { token });
     // Leitura automática do comprovante (IA). Se falhar, o espaço confere manualmente.
     setChecking(true);
     try {

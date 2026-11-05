@@ -6,6 +6,7 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import { Logo } from "@/components/brand/Logo";
 import { Button } from "@/components/ui/button";
 import { VENUE, whatsappLink } from "@/lib/venue";
+import { track } from "@/lib/track";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
@@ -42,7 +43,7 @@ export default function PublicHome() {
         </p>
         <div className="mt-8 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
           <Button asChild size="lg">
-            <Link to="/reservar"><CalendarHeart /> Ver datas e reservar</Link>
+            <Link to="/reservar" onClick={() => track("cta_reservar", "inicio")}><CalendarHeart /> Ver datas e reservar</Link>
           </Button>
           <Button asChild size="lg" variant="outline">
             <a href={whatsappLink("Olá! Quero saber das datas disponíveis no Espaço Maljj.")} target="_blank" rel="noreferrer">

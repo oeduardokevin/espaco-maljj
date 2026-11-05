@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { track } from "@/lib/track";
 import { useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
@@ -125,6 +126,12 @@ export default function ContractPage() {
   const signRef = useRef<HTMLDivElement>(null);
 
   const r = c?.reservation;
+  const opened = useRef(false);
+  useEffect(() => {
+    if (!c || opened.current) return;
+    opened.current = true;
+    track("contrato_aberto", c.status, { token });
+  }, [c, token]);
   useEffect(() => { if (r && !methodInit) { setMethod(r.deposit_method); setMethodInit(true); } }, [r, methodInit]);
 
   const rules = useMemo(
@@ -182,12 +189,14 @@ export default function ContractPage() {
     setSigning(false);
     if (error) return toast.error(error.message);
     toast.success("Contrato assinado!");
+    track("contrato_assinado", undefined, { token });
     await refetch();
   }
 
   function choose(m: "pix" | "dinheiro") {
     setDir(1);
     setMethod(m);
+    track("pagamento", m, { token });
     supabase.rpc("public_choose_payment", { p_token: token, p_method: m }).then(({ error }) => {
       if (error) console.warn(error.message);
       if (m === "dinheiro") refetch(); // dinheiro → vai direto para a área do cliente

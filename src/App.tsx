@@ -1,4 +1,4 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MotionConfig } from "framer-motion";
@@ -10,6 +10,7 @@ import { ThemeProvider } from "@/hooks/useTheme";
 import { BootScreen } from "@/components/layout/PageFallback";
 import { Button } from "@/components/ui/button";
 import { isStandalonePWA } from "@/lib/pwa";
+import { pageName, track } from "@/lib/track";
 
 const AdminLayout = lazy(() => import("@/components/layout/AdminLayout"));
 const PublicHome = lazy(() => import("@/pages/PublicHome"));
@@ -27,6 +28,20 @@ const Clients = lazy(() => import("@/pages/admin/Clients"));
 const Financial = lazy(() => import("@/pages/admin/Financial"));
 const Reports = lazy(() => import("@/pages/admin/Reports"));
 const Settings = lazy(() => import("@/pages/admin/Settings"));
+const SiteMetrics = lazy(() => import("@/pages/admin/SiteMetrics"));
+
+/** Métricas do site: conta cada página pública aberta (o painel e o login não entram). */
+function PageTracker() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    if (/^\/(admin|entrar|primeiro-acesso|app|bio)(\/|$)/.test(pathname)) return;
+    track("pagina", pageName(pathname));
+  }, [pathname]);
+  return null;
+}
+
+/** Link da bio do Instagram: espaco-maljj.vercel.app/bio → início, marcado como Instagram. */
+const BIO_TARGET = "/?utm_source=instagram&utm_medium=bio&utm_campaign=link_na_bio";
 
 // Se alguma leitura do banco falhar, avisa na tela (antes a tela só ficava zerada, sem dizer nada).
 let lastLoadError = 0;
@@ -94,10 +109,12 @@ export default function App() {
         <TooltipProvider delayDuration={300}>
           <AuthProvider>
             <BrowserRouter>
+              <PageTracker />
               <Suspense fallback={<BootScreen />}>
                 <Routes>
                   <Route path="/" element={<PublicRoot />} />
                   <Route path="/app" element={<AppEntry />} />
+                  <Route path="/bio" element={<Navigate to={BIO_TARGET} replace />} />
                   <Route path="/reservar" element={<Reservar />} />
                   <Route path="/privacidade" element={<PrivacyPage />} />
                   <Route path="/termos" element={<TermsPage />} />
@@ -118,6 +135,7 @@ export default function App() {
                     <Route path="financeiro" element={<Financial />} />
                     <Route path="relatorios" element={<Reports />} />
                     <Route path="configuracoes" element={<Settings />} />
+                    <Route path="metricas" element={<SiteMetrics />} />
                     <Route path="*" element={<Navigate to="/admin" replace />} />
                   </Route>
                   <Route path="*" element={<NotFound />} />

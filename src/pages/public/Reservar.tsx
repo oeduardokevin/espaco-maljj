@@ -23,6 +23,7 @@ import { whatsappLink } from "@/lib/venue";
 import { ADDON_INFO, HIGHLIGHTS, HOURS, INCLUDED, TRUST } from "@/lib/venueContent";
 import { rise, springSnappy, springSoft, stepVariants, tap } from "@/lib/motionPresets";
 import { cn } from "@/lib/utils";
+import { track, trackField } from "@/lib/track";
 
 interface Info {
   price_weekday: number; price_weekend: number; addon_gas: number; addon_fliperama: number;
@@ -154,6 +155,9 @@ export default function Reservar() {
   const capacity = info?.capacity ?? 100;
   const dataOk = client.name.trim().split(/\s+/).length >= 2 && cpfValid(client.cpf) && onlyDigits(client.phone).length >= 10 && /\S+@\S+\.\S+/.test(client.email);
 
+  // Métricas: cada etapa aberta (inclusive quando a pessoa volta para ela).
+  useEffect(() => { track("etapa", step); }, [step]);
+
   function go(s: Step) {
     setDir(ORDER.indexOf(s) >= ORDER.indexOf(step) ? 1 : -1);
     setStep(s);
@@ -172,6 +176,7 @@ export default function Reservar() {
     if (!monthReady || dayState(d) !== "livre") return;
     const p = priceOf(d, month.data!.holidays)!;
     if (p.price == null) {
+      track("pacote", p.kind);
       toast(p.kind === "natal" ? "Pacote de Natal (24 e 25/12)" : "Pacote de Ano Novo (31/12 e 01/01)", {
         description: "O valor do pacote é combinado pelo WhatsApp.",
         action: { label: "Chamar", onClick: () => window.open(whatsappLink(`Olá! Quero saber do ${p.kind === "natal" ? "pacote de Natal" : "pacote de Ano Novo"} de ${d.slice(0, 4)}.`), "_blank") },
@@ -179,6 +184,7 @@ export default function Reservar() {
       return;
     }
     setDate(d); setKind(p.kind);
+    { const dow = new Date(d + "T12:00:00").getDay(); track("data", undefined, { fds: dow === 0 || dow === 6 || !!month.data?.holidays.has(d), mes: d.slice(0, 7) }); }
     if (p.kind !== "diaria") setSlot(null);
     window.clearTimeout(pickTimer.current);
     pickTimer.current = window.setTimeout(() => go("evento"), 280);
@@ -203,6 +209,7 @@ export default function Reservar() {
       }
       return;
     }
+    track("reserva", undefined, { token: (res as { token: string }).token, total: total ?? null });
     navigate(`/contrato/${(res as { token: string }).token}`, { replace: true });
   }
 
@@ -470,7 +477,7 @@ export default function Reservar() {
                     </div>
                   ))}
                 </div>
-                <motion.button whileTap={tap} onClick={() => setIncludesOpen(true)} className="mt-3 flex h-12 w-full items-center justify-center gap-1.5 rounded-2xl border border-border bg-tint/[0.03] text-[14px] font-semibold hover:border-gold/50">
+                <motion.button whileTap={tap} onClick={() => { setIncludesOpen(true); track("incluso", step); }} className="mt-3 flex h-12 w-full items-center justify-center gap-1.5 rounded-2xl border border-border bg-tint/[0.03] text-[14px] font-semibold hover:border-gold/50">
                   Ver os {INCLUDED.length} itens inclusos e os horários <ChevronRight className="h-4 w-4" />
                 </motion.button>
               </motion.div>
@@ -483,7 +490,7 @@ export default function Reservar() {
                 </div>
               </motion.div>
 
-              <motion.button variants={rise} whileTap={tap} onClick={() => setMapOpen(true)} className="surface flex w-full items-center gap-3.5 rounded-[22px] p-4 text-left hover:border-gold/40">
+              <motion.button variants={rise} whileTap={tap} onClick={() => { setMapOpen(true); track("mapa", step); }} className="surface flex w-full items-center gap-3.5 rounded-[22px] p-4 text-left hover:border-gold/40">
                 <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gold/12 text-gold-soft"><MapPin className="h-[22px] w-[22px]" /></div>
                 <div className="min-w-0 flex-1">
                   <p className="text-[15.5px] font-bold">Onde ficamos</p>
@@ -522,7 +529,7 @@ export default function Reservar() {
               <motion.p variants={rise} className="mb-2.5 mt-6 px-1 text-[13px] font-semibold text-muted-foreground">Como podemos te ajudar?</motion.p>
               <div className="space-y-2.5">
                 <ActionCard icon={CalendarHeart} title="Reservar esta data" text="Garanta o dia agora: seus dados, as regras e o contrato para assinar." highlight onClick={() => go("dados")} />
-                <ActionCard icon={MapPin} title="Ver onde fica" text="Botafogo, Justinópolis · Ribeirão das Neves." onClick={() => setMapOpen(true)} />
+                <ActionCard icon={MapPin} title="Ver onde fica" text="Botafogo, Justinópolis · Ribeirão das Neves." onClick={() => { setMapOpen(true); track("mapa", step); }} />
               </div>
             </>
           )}
@@ -531,7 +538,11 @@ export default function Reservar() {
           {step === "dados" && (
             <>
               <StepHeading title="Seus dados" subtitle="Eles vão direto para o contrato. O endereço se completa sozinho pelo CEP." />
-              <motion.div variants={rise} className="glass rounded-[26px] p-5">
+              <motion.div
+                variants={rise}
+                className="glass rounded-[26px] p-5"
+                onFocusCapture={(e) => trackField((e.target as HTMLElement).closest("label")?.querySelector("span")?.textContent)}
+              >
                 <ClientFields value={client} onChange={setClient} compact />
               </motion.div>
             </>

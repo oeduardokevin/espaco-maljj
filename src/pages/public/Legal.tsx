@@ -38,6 +38,7 @@ export function PrivacyPage() {
           <li>Dados da reserva: data, horário, adicionais escolhidos, valores e situação do pagamento.</li>
           <li>Assinatura do contrato: a rubrica desenhada, data, hora e endereço IP no momento da assinatura.</li>
           <li>Comprovantes de pagamento enviados por você (imagem ou PDF).</li>
+          <li>Métricas anônimas de visita ao site (veja abaixo).</li>
         </ul>
         <h2>Para que usamos</h2>
         <ul>
@@ -52,6 +53,13 @@ export function PrivacyPage() {
           <li>OpenAI, somente para a leitura do comprovante, quando você envia um.</li>
           <li>Contador e autoridades, quando a lei exigir.</li>
         </ul>
+        <h2>Métricas de visita do site</h2>
+        <p>
+          Para saber quantas pessoas visitam o site, de onde vêm (por exemplo, o link da bio do Instagram) e em que etapa da reserva desistem,
+          o site guarda no seu navegador um código aleatório e registra as páginas e etapas abertas, o tipo de aparelho e a origem do acesso.
+          Esse registro não inclui nome, CPF, telefone, e-mail nem o que você digita nos campos, não usa cookies de terceiros e não é
+          compartilhado com empresas de publicidade. Fica guardado por até 13 meses. Você pode apagá-lo limpando os dados do site no seu navegador.
+        </p>
         <h2>Uso de contas Google (equipe do espaço)</h2>
         <p>
           O painel interno pode ser conectado à conta Google da equipe do {VENUE.name} para manter uma agenda própria
