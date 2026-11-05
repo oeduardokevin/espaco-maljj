@@ -3,7 +3,7 @@ import { useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
 import {
-  AlertTriangle, ArrowLeft, ArrowRight, Banknote, Check, ChevronRight, Copy, Download, FileText, Hourglass, Info, Loader2,
+  AlertTriangle, ArrowLeft, ArrowRight, Banknote, Check, ChevronRight, Copy, Download, FileText, Hourglass, Loader2,
   MessageCircle, PenLine, QrCode, ShieldCheck, Upload, X,
 } from "lucide-react";
 import QRCode from "qrcode";
@@ -20,7 +20,7 @@ import { pixPayload } from "@/lib/pix";
 import { brl, dateBR, dateLong, timeSlotLabel } from "@/lib/format";
 import { formatPixKey } from "@/lib/masks";
 import { VENUE, whatsappLink } from "@/lib/venue";
-import { IMPORTANT_INFO, venueRules } from "@/lib/venueContent";
+import { venueRules } from "@/lib/venueContent";
 import { rise, springBouncy, springSnappy, springSoft, stepVariants, tap } from "@/lib/motionPresets";
 import { cn } from "@/lib/utils";
 
@@ -47,7 +47,7 @@ interface PublicContract {
   pix: { key: string; holder: string; bank: string };
 }
 
-type Phase = "leitura" | "assinatura" | "pagamento" | "concluido" | "cancelado" | "expirado";
+type Phase = "leitura" | "pagamento" | "concluido" | "cancelado" | "expirado";
 const STEPS = ["Leitura", "Aceite", "Assinatura", "Pagamento", "Concluído"];
 
 function useCountdown(until: string | null) {
@@ -138,10 +138,8 @@ export default function ContractPage() {
   });
 
   const pad = useRef<SignaturePadHandle>(null);
-  const [name, setName] = useState("");
   const [padEmpty, setPadEmpty] = useState(true);
   const [signing, setSigning] = useState(false);
-  const [showSign, setShowSign] = useState(false);
   const [checked, setChecked] = useState<boolean[]>([]);
   const [method, setMethod] = useState<"pix" | "dinheiro" | null>(null);
   const [methodInit, setMethodInit] = useState(false);
@@ -150,7 +148,7 @@ export default function ContractPage() {
   const [pdfBusy, setPdfBusy] = useState(false);
   const [fullOpen, setFullOpen] = useState(false);
   const [dir, setDir] = useState(1);
-  useEffect(() => { if (c && !name) setName(c.client_name); }, [c, name]);
+  const signRef = useRef<HTMLDivElement>(null);
 
   const r = c?.reservation;
   useEffect(() => { if (r && !methodInit) { setMethod(r.deposit_method); setMethodInit(true); } }, [r, methodInit]);
@@ -183,26 +181,38 @@ export default function ContractPage() {
   const confirmed = r?.payment_status === "sinal_pago" || r?.payment_status === "pago";
   const phase: Phase | null = !c || !r ? null
     : c.status === "cancelado" || r.status === "cancelada" ? "cancelado"
-    : !signed ? (countdown?.expired ? "expirado" : showSign ? "assinatura" : "leitura")
+    : !signed ? (countdown?.expired ? "expirado" : "leitura")
     : confirmed || r.payment_status === "nao_informado" || due <= 0 || r.receipts_pending > 0 ? "concluido"
     : countdown?.expired ? "expirado"
     : "pagamento";
-  const stepNum = phase === "leitura" ? (allChecked ? 2 : 1) : phase === "assinatura" ? 3 : phase === "pagamento" ? 4 : phase === "concluido" ? 5 : 1;
+  const stepNum = phase === "leitura" ? (!allChecked ? 1 : padEmpty ? 2 : 3) : phase === "pagamento" ? 4 : phase === "concluido" ? 5 : 1;
 
   const prevPhase = useRef<Phase | null>(null);
   useEffect(() => {
     if (!phase) return;
-    const order: Phase[] = ["leitura", "assinatura", "pagamento", "concluido"];
+    const order: Phase[] = ["leitura", "pagamento", "concluido"];
     if (prevPhase.current) setDir(order.indexOf(phase) >= order.indexOf(prevPhase.current) ? 1 : -1);
-    if (prevPhase.current && prevPhase.current !== phase) window.scrollTo({ top: 0, behavior: "smooth" });
+    if (prevPhase.current && prevPhase.current !== phase) window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
     prevPhase.current = phase;
   }, [phase]);
 
+  // Todas as regras aceitas → a assinatura aparece logo abaixo e a tela desce até ela.
+  const wasAll = useRef(false);
+  useEffect(() => {
+    if (allChecked && !wasAll.current) setTimeout(() => signRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }), 260);
+    wasAll.current = allChecked;
+  }, [allChecked]);
+
   async function sign() {
-    if (name.trim().split(/\s+/).length < 2) return toast.error("Escreva seu nome completo.");
-    if (!pad.current || pad.current.isEmpty()) return toast.error("Faça sua rubrica no quadro.");
+    if (!c) return;
+    if (!allChecked) return toast("Marque todas as regras para assinar.");
+    if (!pad.current || pad.current.isEmpty()) {
+      signRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return toast.error("Faça sua rubrica no quadro.");
+    }
     setSigning(true);
-    const { error } = await supabase.rpc("public_sign_contract", { p_token: token, p_signer_name: name.trim(), p_signature_png: pad.current.toDataURL() });
+    // Quem assina é o titular do contrato (mesmo nome e CPF da reserva).
+    const { error } = await supabase.rpc("public_sign_contract", { p_token: token, p_signer_name: c.client_name, p_signature_png: pad.current.toDataURL() });
     setSigning(false);
     if (error) return toast.error(error.message);
     toast.success("Contrato assinado!");
@@ -213,7 +223,7 @@ export default function ContractPage() {
     setDir(1);
     setMethod(m);
     supabase.rpc("public_choose_payment", { p_token: token, p_method: m }).then(({ error }) => { if (error) console.warn(error.message); });
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
   }
 
   async function upload(file: File) {
@@ -284,8 +294,7 @@ export default function ContractPage() {
     <PublicShell subtitle={`Contrato nº ${number}`} whatsText={`Olá! Tenho uma dúvida sobre o contrato nº ${number} (${dateBR(r.event_date)}).`}>
       {phase !== "cancelado" && phase !== "expirado" && <ContractStepper current={stepNum} />}
 
-      <AnimatePresence mode="wait" custom={dir} initial={false}>
-        <motion.section key={phase + (phase === "pagamento" ? method ?? "escolha" : "")} custom={dir} variants={stepVariants} initial="enter" animate="center" exit="exit">
+      <motion.section key={phase + (phase === "pagamento" ? method ?? "escolha" : "")} custom={dir} variants={stepVariants} initial="enter" animate="center">
           {/* ── CANCELADO / EXPIRADO ─────────────────────────────── */}
           {(phase === "cancelado" || phase === "expirado") && (
             <motion.div variants={rise} className="glass mt-2 rounded-[26px] p-8 text-center">
@@ -364,14 +373,7 @@ export default function ContractPage() {
                 })}
               </div>
 
-              <motion.div variants={rise} className="mt-4 rounded-[22px] border border-warning/30 bg-warning/[0.06] p-4">
-                <p className="mb-2 flex items-center gap-2 text-[13.5px] font-bold"><Info className="h-4 w-4 text-warning" /> Informações importantes</p>
-                <ul className="space-y-1.5 text-[13px] text-muted-foreground">
-                  {IMPORTANT_INFO.map((t) => <li key={t} className="flex gap-2"><span className="text-warning">•</span>{t}</li>)}
-                </ul>
-              </motion.div>
-
-              <motion.button variants={rise} whileTap={tap} onClick={() => setFullOpen(true)} className="surface mt-3 flex w-full items-center gap-3.5 rounded-[22px] p-4 text-left hover:border-gold/40">
+              <motion.button variants={rise} whileTap={tap} onClick={() => setFullOpen(true)} className="surface mt-4 flex w-full items-center gap-3.5 rounded-[22px] p-4 text-left hover:border-gold/40">
                 <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-gold/12 text-gold-soft"><FileText className="h-5 w-5" /></div>
                 <div className="min-w-0 flex-1">
                   <p className="text-[15px] font-bold">Ler o contrato completo</p>
@@ -379,28 +381,36 @@ export default function ContractPage() {
                 </div>
                 <ChevronRight className="h-5 w-5 text-muted-foreground" />
               </motion.button>
-            </>
-          )}
 
-          {/* ── 3. ASSINATURA ────────────────────────────────────── */}
-          {phase === "assinatura" && (
-            <>
-              <StepHeading title="Assine o contrato" subtitle="Escreva seu nome e faça sua rubrica com o dedo (ou o mouse)." />
-              {holdNote}
-              <motion.div variants={rise} className="glass rounded-[26px] p-5">
-                <label className="mb-4 block">
-                  <span className="label mb-2 block">Seu nome completo</span>
-                  <input className="field" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
-                </label>
-                <p className="label mb-2 flex items-center gap-1.5"><PenLine className="h-3.5 w-3.5" /> Rubrica</p>
-                <SignaturePad ref={pad} onChange={setPadEmpty} />
-                <div className="mt-4 flex items-start gap-3 rounded-2xl border border-gold/25 bg-gold/[0.06] p-3.5">
-                  <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-gold-soft" />
-                  <p className="text-[12.5px] leading-relaxed text-muted-foreground">
-                    Ao assinar, você declara que leu, entendeu e aceita todas as cláusulas do contrato de locação do {VENUE.name}. Registramos a data, a hora e o IP da assinatura.
-                  </p>
-                </div>
-              </motion.div>
+              {/* ── 3. ASSINATURA (aparece logo abaixo quando todas as regras são aceitas) */}
+              <AnimatePresence initial={false}>
+                {allChecked && (
+                  <motion.div
+                    key="assinatura"
+                    ref={signRef}
+                    initial={{ opacity: 0, y: 24, scale: 0.98 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: 12, transition: { duration: 0.15 } }}
+                    transition={springSoft}
+                    className="glass mt-6 scroll-mt-28 rounded-[26px] p-5"
+                  >
+                    <div className="mb-3 flex items-center gap-3">
+                      <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gold/12 text-gold-soft"><PenLine className="h-[18px] w-[18px]" /></div>
+                      <div className="min-w-0">
+                        <p className="font-display text-[19px] font-semibold leading-tight">Assine o contrato</p>
+                        <p className="truncate text-[13px] text-muted-foreground">{c.client_name} · CPF {c.client_cpf}</p>
+                      </div>
+                    </div>
+                    <SignaturePad ref={pad} onChange={setPadEmpty} />
+                    <div className="mt-4 flex items-start gap-3 rounded-2xl border border-gold/25 bg-gold/[0.06] p-3.5">
+                      <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-gold-soft" />
+                      <p className="text-[12.5px] leading-relaxed text-muted-foreground">
+                        Ao assinar, você declara que leu, entendeu e aceita todas as cláusulas do contrato de locação do {VENUE.name}. Registramos a data, a hora e o IP da assinatura.
+                      </p>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </>
           )}
 
@@ -558,31 +568,29 @@ export default function ContractPage() {
               </div>
             </motion.div>
           )}
-        </motion.section>
-      </AnimatePresence>
+      </motion.section>
 
       {/* Barra inferior das etapas de leitura e assinatura */}
       <AnimatePresence>
         {phase === "leitura" && (
           <BottomBar key="ler">
             <div className="min-w-0 flex-1 pl-3">
-              <p className="text-[11.5px] font-semibold text-muted-foreground">Regras aceitas</p>
-              <p className="tabular text-[16px] font-bold">{checked.filter(Boolean).length} de {rules.length}</p>
+              <p className="truncate text-[11.5px] font-semibold text-muted-foreground">{allChecked ? `Contrato nº ${number}` : "Regras aceitas"}</p>
+              <AnimatePresence mode="popLayout" initial={false}>
+                <motion.p
+                  key={!allChecked ? `n${checked.filter(Boolean).length}` : padEmpty ? "rub" : "ok"}
+                  initial={{ y: 10, opacity: 0 }}
+                  animate={{ y: 0, opacity: 1 }}
+                  exit={{ y: -10, opacity: 0 }}
+                  transition={springSnappy}
+                  className="tabular truncate text-[15px] font-bold"
+                >
+                  {!allChecked ? `${checked.filter(Boolean).length} de ${rules.length}` : padEmpty ? "Faça sua rubrica" : "Pronto para assinar"}
+                </motion.p>
+              </AnimatePresence>
             </div>
-            <Button onClick={() => (allChecked ? (setDir(1), setShowSign(true)) : toast("Marque todas as regras para continuar."))} className={cn("h-12 shrink-0 px-5", !allChecked && "opacity-60")}>
-              Ir para assinatura <ArrowRight />
-            </Button>
-          </BottomBar>
-        )}
-        {phase === "assinatura" && (
-          <BottomBar key="assinar">
-            <motion.button whileTap={tap} onClick={() => { setDir(-1); setShowSign(false); }} className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-tint/[0.06] hover:bg-tint/[0.1]" aria-label="Voltar"><ArrowLeft className="h-5 w-5" /></motion.button>
-            <div className="min-w-0 flex-1 px-1">
-              <p className="truncate text-[11.5px] font-semibold text-muted-foreground">Contrato nº {number}</p>
-              <p className="truncate text-[14px] font-bold">{padEmpty ? "Faça sua rubrica" : "Pronto para assinar"}</p>
-            </div>
-            <Button onClick={sign} disabled={signing || padEmpty} className="h-12 shrink-0 px-5">
-              {signing ? <Loader2 className="animate-spin" /> : <Check />} Assinar
+            <Button onClick={sign} disabled={signing} className={cn("h-12 shrink-0 px-5", (!allChecked || padEmpty) && "opacity-60")}>
+              {signing ? <Loader2 className="animate-spin" /> : <Check />} Assinar contrato
             </Button>
           </BottomBar>
         )}

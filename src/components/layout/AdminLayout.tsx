@@ -245,20 +245,18 @@ export default function AdminLayout() {
       <MobileTopBar />
 
       <main className="w-full px-4 pb-[calc(var(--safe-bottom)+112px)] pt-[calc(var(--safe-top)+68px)] lg:pb-12 lg:pl-[292px] lg:pr-10 lg:pt-10">
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div
-            key={location.pathname}
-            initial={{ opacity: 0, y: 10, filter: "blur(4px)" }}
-            animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-            exit={{ opacity: 0, y: -6, filter: "blur(2px)" }}
-            transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
-            className="mx-auto w-full max-w-[1120px] lg:mx-0"
-          >
-            <Suspense fallback={<PageFallback />}>
-              <Outlet />
-            </Suspense>
-          </motion.div>
-        </AnimatePresence>
+        {/* Só animação de entrada: a página anterior sai na hora (nunca fica tela em branco). */}
+        <motion.div
+          key={location.pathname}
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ type: "spring", stiffness: 260, damping: 30 }}
+          className="mx-auto w-full max-w-[1120px] lg:mx-0"
+        >
+          <Suspense fallback={<PageFallback />}>
+            <Outlet />
+          </Suspense>
+        </motion.div>
       </main>
 
       <MobileDock />

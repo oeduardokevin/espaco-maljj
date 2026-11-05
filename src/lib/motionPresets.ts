@@ -6,23 +6,18 @@ export const springSoft: Transition = { type: "spring", stiffness: 230, damping:
 export const springBouncy: Transition = { type: "spring", stiffness: 340, damping: 20, mass: 0.8 };
 
 /**
- * Troca de etapa com direção: a tela nova entra pelo lado do avanço com um
- * leve desfoque, e os blocos de dentro aparecem em cascata.
+ * Troca de etapa com direção: a tela nova entra pelo lado do avanço e os
+ * blocos de dentro aparecem em cascata. Sem animação de saída de propósito:
+ * a tela anterior sai na hora, então nunca fica uma tela "presa" em branco
+ * esperando a outra terminar de sair.
  */
 export const stepVariants: Variants = {
-  enter: (dir: number) => ({ opacity: 0, x: dir >= 0 ? 44 : -44, filter: "blur(5px)" }),
+  enter: (dir: number) => ({ opacity: 0, x: dir >= 0 ? 36 : -36 }),
   center: {
     opacity: 1,
     x: 0,
-    filter: "blur(0px)",
-    transition: { ...springSoft, staggerChildren: 0.055, delayChildren: 0.05 },
+    transition: { ...springSoft, staggerChildren: 0.05, delayChildren: 0.03 },
   },
-  exit: (dir: number) => ({
-    opacity: 0,
-    x: dir >= 0 ? -32 : 32,
-    filter: "blur(4px)",
-    transition: { duration: 0.18, ease: [0.4, 0, 1, 1] },
-  }),
 };
 
 /** Bloco que sobe suavemente dentro de uma etapa (herda o "center" do pai). */

@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   AlertCircle, ArrowLeft, ArrowRight, CalendarHeart, Check, ChevronLeft, ChevronRight, Clock, Flame, Gift, Loader2,
-  MapPin, MessageCircle, PartyPopper, RotateCcw, Sparkles,
+  MapPin, PartyPopper, RotateCcw, Sparkles,
 } from "lucide-react";
 import { addMonths, eachDayOfInterval, endOfMonth, endOfWeek, format, isSameMonth, startOfMonth, startOfWeek } from "date-fns";
 import { ptBR } from "date-fns/locale";
@@ -20,7 +20,7 @@ import { brl, dateBR, dateLong, initials, timeSlotLabel } from "@/lib/format";
 import { cpfValid, onlyDigits } from "@/lib/masks";
 import { todayISO } from "@/lib/dates";
 import { whatsappLink } from "@/lib/venue";
-import { ADDON_INFO, AREA_HALL, AREA_TOTAL, HIGHLIGHTS, HOURS, INCLUDED, TRUST } from "@/lib/venueContent";
+import { ADDON_INFO, HIGHLIGHTS, HOURS, INCLUDED, TRUST } from "@/lib/venueContent";
 import { rise, springSnappy, springSoft, stepVariants, tap } from "@/lib/motionPresets";
 import { cn } from "@/lib/utils";
 
@@ -36,7 +36,6 @@ const LABELS = ["Data", "Seu evento", "O espaço", "Valor", "Seus dados", "Revis
 const WEEK = ["D", "S", "T", "Q", "Q", "S", "S"];
 const iso = (d: Date) => format(d, "yyyy-MM-dd");
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-const money0 = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL", minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 });
 
 function useInfo() {
   return useQuery({
@@ -155,7 +154,7 @@ export default function Reservar() {
   function go(s: Step) {
     setDir(ORDER.indexOf(s) >= ORDER.indexOf(step) ? 1 : -1);
     setStep(s);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
   }
   const back = () => go(ORDER[Math.max(0, ORDER.indexOf(step) - 1)]);
 
@@ -214,35 +213,11 @@ export default function Reservar() {
     <PublicShell subtitle="Reserve sua data" whatsText={date ? `Olá! Estou vendo a data ${dateBR(date)} no site e tenho uma dúvida.` : undefined}>
       <StepDashes total={ORDER.length} current={idx} labels={LABELS} />
 
-      <AnimatePresence mode="wait" custom={dir} initial={false}>
-        <motion.section key={step} custom={dir} variants={stepVariants} initial="enter" animate="center" exit="exit">
+      <motion.section key={step} custom={dir} variants={stepVariants} initial="enter" animate="center">
           {/* ── 1. AGENDA ─────────────────────────────────────────── */}
           {step === "agenda" && (
             <>
-              <motion.div variants={rise} className="relative mb-3 overflow-hidden rounded-[28px] bg-[#16120c] p-6 text-white shadow-[0_24px_50px_-28px_rgb(40_25_5/0.8)]">
-                <div aria-hidden className="absolute -right-10 -top-12 h-56 w-56 rounded-full bg-[radial-gradient(closest-side,rgb(214_172_74/0.55),transparent)]" />
-                <div aria-hidden className="absolute -bottom-20 -left-16 h-56 w-56 rounded-full bg-[radial-gradient(closest-side,rgb(198_156_56/0.28),transparent)]" />
-                <Mark className="absolute -right-3 bottom-2 w-28 opacity-[0.13]" />
-                <p className="relative text-[12px] font-semibold text-[#e8cf8f]">Justinópolis · Ribeirão das Neves</p>
-                <p className="relative mt-2 font-display text-[27px] leading-[1.15]">Seu evento em {AREA_TOTAL} de espaço</p>
-                <div className="relative mt-4 flex flex-wrap gap-1.5">
-                  {["Piscina aquecida", "Playground", `Salão de ${AREA_HALL}`].map((t) => (
-                    <span key={t} className="rounded-full border border-white/15 bg-white/[0.08] px-3 py-1 text-[12px] font-semibold text-white/90 backdrop-blur">{t}</span>
-                  ))}
-                </div>
-              </motion.div>
-
-              <motion.div variants={rise} className="surface mb-7 rounded-[22px] px-5 py-4">
-                <p className="text-[12px] font-semibold text-muted-foreground">A partir de</p>
-                <p className="mt-0.5 text-[15px]">
-                  <b className="font-display text-[22px] font-semibold tabular">{info ? money0(info.price_weekday) : "—"}</b> <span className="text-muted-foreground">seg a sex</span>
-                  <span className="mx-2 text-muted-foreground/50">·</span>
-                  <b className="font-display text-[22px] font-semibold tabular">{info ? money0(info.price_weekend) : "—"}</b> <span className="text-muted-foreground">fim de semana</span>
-                </p>
-                <p className="mt-0.5 text-[12.5px] text-muted-foreground">{HOURS} horas de evento · até {capacity} convidados · feriado no valor de fim de semana</p>
-              </motion.div>
-
-              <StepHeading title="Escolha a data do seu evento" subtitle="Veja abaixo as datas disponíveis na nossa agenda." />
+              <StepHeading title="Escolha a sua data" subtitle="Toque em um dia disponível na agenda." />
 
               <motion.div variants={rise} className="glass rounded-[28px] p-4 sm:p-5">
                 <div className="mb-3 flex items-center justify-between">
@@ -280,16 +255,16 @@ export default function Reservar() {
                       transition={springSoft}
                       className="overflow-hidden"
                     >
-                      <div className={cn("mb-3 rounded-2xl border px-3.5 py-3", scarcity.free <= 2 ? "border-warning/35 bg-warning/[0.08]" : "border-gold/25 bg-gold/[0.06]")}>
-                        <p className="flex items-center gap-2 text-[13.5px] font-bold">
-                          {scarcity.free <= 2 ? <Flame className="h-4 w-4 text-warning" /> : <CalendarHeart className="h-4 w-4 text-gold-soft" />}
+                      <div className={cn("mb-3 rounded-2xl border px-3 py-2.5", scarcity.free <= 2 ? "border-warning/35 bg-warning/[0.08]" : "border-gold/25 bg-gold/[0.06]")}>
+                        <p className="flex items-center gap-2 text-[13px] font-bold leading-snug">
+                          {scarcity.free <= 2 ? <Flame className="h-4 w-4 shrink-0 text-warning" /> : <CalendarHeart className="h-4 w-4 shrink-0 text-gold-soft" />}
                           {scarcity.free === 0
-                            ? `Os fins de semana de ${monthName} já estão reservados`
+                            ? `Fins de semana de ${monthName} já reservados`
                             : scarcity.free <= 2
                               ? `Só ${scarcity.free === 1 ? "resta 1 data" : `restam ${scarcity.free} datas`} de fim de semana em ${monthName}`
-                              : `${scarcity.free} de ${scarcity.total} datas de fim de semana livres em ${monthName}`}
+                              : `${scarcity.free} de ${scarcity.total} fins de semana livres em ${monthName}`}
                         </p>
-                        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-tint/[0.08]">
+                        <div className="mt-2 h-1 overflow-hidden rounded-full bg-tint/[0.08]">
                           <motion.div
                             className={cn("h-full rounded-full", scarcity.free <= 2 ? "bg-warning" : "bg-gradient-to-r from-gold to-gold-deep")}
                             initial={{ width: 0 }}
@@ -297,9 +272,6 @@ export default function Reservar() {
                             transition={{ ...springSoft, delay: 0.1 }}
                           />
                         </div>
-                        <p className="mt-1.5 text-[12px] text-muted-foreground">
-                          {scarcity.free === 0 ? "Ainda dá para escolher um dia de semana ou ver o próximo mês." : scarcity.free <= 2 ? "Sábados, domingos e feriados são os primeiros a sair." : "Ainda há boas opções neste mês."}
-                        </p>
                       </div>
                     </motion.div>
                   )}
@@ -532,20 +504,9 @@ export default function Reservar() {
                 </p>
               </motion.div>
 
-              <motion.div variants={rise} className="surface mt-3 overflow-hidden rounded-[22px]">
-                <div className="grid grid-cols-2">
-                  <div className="px-4 py-3.5 text-center"><p className="font-display text-[22px] font-semibold tabular">{brl(total / capacity)}</p><p className="text-[12px] text-muted-foreground">por convidado</p></div>
-                  <div className="border-l border-border/70 px-4 py-3.5 text-center"><p className="font-display text-[22px] font-semibold tabular">{brl(total / HOURS)}</p><p className="text-[12px] text-muted-foreground">por hora de evento</p></div>
-                </div>
-                <p className="border-t border-border/70 px-4 py-3 text-[12.5px] text-muted-foreground">
-                  Piscina aquecida, playground, salão e as {HOURS} horas já estão nesse valor. O gás do fogão é a única taxa à parte.
-                </p>
-              </motion.div>
-
               <motion.p variants={rise} className="mb-2.5 mt-6 px-1 text-[13px] font-semibold text-muted-foreground">Como podemos te ajudar?</motion.p>
               <div className="space-y-2.5">
                 <ActionCard icon={CalendarHeart} title="Reservar esta data" text="Garanta o dia agora: seus dados, as regras e o contrato para assinar." highlight onClick={() => go("dados")} />
-                <ActionCard icon={MessageCircle} title="Tirar uma dúvida" text="Fale com a gente no WhatsApp antes de decidir." href={whatsappLink(`Olá! Vi no site o valor de ${brl(total)} para ${dateBR(date)} e tenho uma dúvida.`)} />
                 <ActionCard icon={MapPin} title="Ver onde fica" text="Botafogo, Justinópolis · Ribeirão das Neves." onClick={() => setMapOpen(true)} />
               </div>
             </>
@@ -629,8 +590,7 @@ export default function Reservar() {
               </motion.div>
             </>
           )}
-        </motion.section>
-      </AnimatePresence>
+      </motion.section>
 
       {/* Barra inferior */}
       <AnimatePresence>
