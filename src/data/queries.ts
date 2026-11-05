@@ -152,3 +152,27 @@ export const useReservationExtras = (id?: string | null) =>
 export const useContracts = () => useQuery({ queryKey: ["contracts"], queryFn: fetchContracts });
 export const usePendingReceipts = () => useQuery({ queryKey: ["receipts", "pending"], queryFn: fetchPendingReceipts });
 export const useActiveTemplate = () => useQuery({ queryKey: ["template", "active"], queryFn: fetchActiveTemplate });
+
+export interface GoogleStatus {
+  status: "conectado" | "desconectado" | "erro";
+  email: string | null;
+  connected_at: string | null;
+  last_sync_at: string | null;
+  last_error: string | null;
+  has_calendar: boolean;
+  pending: number;
+  failed: number;
+}
+
+/** Situação da conexão com o Google Agenda (sem tokens). Atualiza sozinha enquanto há fila. */
+export const useGoogleStatus = (fast = false) =>
+  useQuery({
+    queryKey: ["google-status"],
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("google_status");
+      if (error) throw new Error(error.message);
+      return data as GoogleStatus;
+    },
+    refetchInterval: (q) => ((q.state.data as GoogleStatus | undefined)?.pending ? 4000 : fast ? 15000 : 60000),
+    staleTime: 3000,
+  });

@@ -9,6 +9,7 @@ import { useAuth, firstName } from "@/hooks/useAuth";
 import { cn } from "@/lib/utils";
 import { MOBILE_PRIMARY, NAV, isActive } from "./nav";
 import { PageFallback } from "./PageFallback";
+import { GoogleAlert } from "./GoogleAlert";
 import { ThemeToggle } from "@/components/ThemeToggle";
 
 const SPRING = { type: "spring", stiffness: 520, damping: 40, mass: 0.9 } as const;
@@ -245,6 +246,7 @@ export default function AdminLayout() {
       <MobileTopBar />
 
       <main className="w-full px-4 pb-[calc(var(--safe-bottom)+112px)] pt-[calc(var(--safe-top)+68px)] lg:pb-12 lg:pl-[292px] lg:pr-10 lg:pt-10">
+        <GoogleAlert />
         {/* Só animação de entrada: a página anterior sai na hora (nunca fica tela em branco). */}
         <motion.div
           key={location.pathname}

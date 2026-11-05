@@ -6,3 +6,12 @@ verify_jwt = false
 
 [functions.importar-modelo]
 verify_jwt = false
+
+[functions.google-oauth-start]
+verify_jwt = false
+
+[functions.google-oauth-callback]
+verify_jwt = false
+
+[functions.google-sync]
+verify_jwt = false

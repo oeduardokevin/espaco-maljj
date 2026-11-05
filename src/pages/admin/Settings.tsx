@@ -14,18 +14,19 @@ import { PricesSettings } from "@/components/settings/PricesSettings";
 import { ReceiptAiSettings } from "@/components/settings/ReceiptAiSettings";
 import { HolidaysSettings } from "@/components/settings/HolidaysSettings";
 import { ContractTemplateSettings } from "@/components/settings/ContractTemplateSettings";
+import { GoogleCalendarSettings } from "@/components/settings/GoogleCalendarSettings";
 
 const TABS = [
   { id: "conta", label: "Conta", icon: UserRound },
   { id: "valores", label: "Valores", icon: Banknote },
   { id: "feriados", label: "Feriados", icon: CalendarCog },
   { id: "contrato", label: "Contrato", icon: FileText },
+  { id: "google", label: "Google Agenda", icon: CalendarSync },
   { id: "aparencia", label: "Aparência", icon: Palette },
 ] as const;
 type TabId = (typeof TABS)[number]["id"];
 
 const UPCOMING = [
-  { icon: CalendarSync, title: "Google Agenda", text: "Conexão, alerta de desconexão e reconectar", stage: 6 },
   { icon: DatabaseBackup, title: "Backup", text: "Automático a cada 15 dias + gerar agora", stage: 7 },
   { icon: BellRing, title: "Notificações", text: "Ativar no celular e testar", stage: 8 },
 ];
@@ -48,7 +49,7 @@ export default function Settings() {
   const { profile, refreshProfile } = useAuth();
   const { theme, setTheme } = useTheme();
   const [params, setParams] = useSearchParams();
-  const tab = (TABS.some((t) => t.id === params.get("aba")) ? params.get("aba") : "conta") as TabId;
+  const tab = (TABS.some((t) => t.id === params.get("aba")) ? params.get("aba") : params.get("google") ? "google" : "conta") as TabId;
   const setTab = (id: TabId) => setParams(id === "conta" ? {} : { aba: id }, { replace: true });
   const [name, setName] = useState(profile?.full_name || "");
   const [saving, setSaving] = useState(false);
@@ -95,6 +96,7 @@ export default function Settings() {
       {tab === "valores" && <div className="space-y-3"><PricesSettings /><ReceiptAiSettings /></div>}
       {tab === "feriados" && <HolidaysSettings />}
       {tab === "contrato" && <ContractTemplateSettings />}
+      {tab === "google" && <GoogleCalendarSettings />}
 
       {tab === "conta" && (
       <>
