@@ -160,3 +160,15 @@ export async function unblockDate(id: string) {
   const { error } = await supabase.from("blocks").delete().eq("id", id);
   if (error) throw error;
 }
+
+/**
+ * Exclui para sempre a reserva com o contrato, pagamentos, comprovantes e avisos.
+ * A data fica livre e o evento sai do Google Agenda. O cliente continua cadastrado.
+ */
+export async function deleteReservation(id: string) {
+  const { data, error } = await supabase.rpc("delete_reservation", { p_reservation: id });
+  if (error) throw error;
+  const paths = ((data as { paths?: string[] } | null)?.paths ?? []).filter(Boolean);
+  if (paths.length) await supabase.storage.from("comprovantes").remove(paths).catch(() => undefined);
+  return data as { contracts: number; payments: number; receipts: number };
+}

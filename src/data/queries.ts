@@ -94,7 +94,12 @@ export function useCalendarData(from: string, to: string) {
 /* ── Etapa 4: contratos, pagamentos e comprovantes ───────────────────── */
 
 export interface ContractListRow extends Contract {
-  reservation: { event_date: string; event_date_end: string | null; kind: string; status: string; client: { name: string; phone: string | null } | null } | null;
+  reservation: {
+    id: string; event_date: string; event_date_end: string | null; kind: string; status: string; time_slot: string | null;
+    total_value: number | null; payment_status: string; source: string;
+    payments: { amount: number }[];
+    client: { name: string; phone: string | null } | null;
+  } | null;
 }
 
 export async function fetchReservationExtras(reservationId: string) {
@@ -124,7 +129,7 @@ export async function fetchContracts(): Promise<ContractListRow[]> {
     must(
       await supabase
         .from("contracts")
-        .select("*, reservation:reservations(event_date, event_date_end, kind, status, client:clients(name, phone))")
+        .select("*, reservation:reservations(id, event_date, event_date_end, kind, status, time_slot, total_value, payment_status, source, payments(amount), client:clients(name, phone))")
         .order("created_at", { ascending: false }),
     ) as unknown as ContractListRow[],
   );

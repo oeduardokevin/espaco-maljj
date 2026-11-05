@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { Button } from "@/components/ui/button";
 import { ContractStatusBadge, ContractViewer } from "@/components/contract/ContractViewer";
 import { PaymentDialog, type PaymentPreset } from "./PaymentDialog";
+import { DeleteReservationDialog, type DeleteTarget } from "./DeleteReservationDialog";
 import { ReservationForm } from "./ReservationForm";
 import { fetchReservationById, useReservationExtras, useSettings } from "@/data/queries";
 import { daysBetween, dueDate } from "@/lib/finance";
@@ -51,6 +52,7 @@ export function ReservationSheet({ reservationId, onClose }: { reservationId: st
   const [payPreset, setPayPreset] = useState<PaymentPreset | null>(null);
   const [editOpen, setEditOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
+  const [delTarget, setDelTarget] = useState<DeleteTarget | null>(null);
   const [cancelReason, setCancelReason] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [preview, setPreview] = useState<{ url: string; mime: string | null } | null>(null);
@@ -329,6 +331,12 @@ export function ReservationSheet({ reservationId, onClose }: { reservationId: st
                   <Button variant="ghost" onClick={() => { setCancelReason(""); setCancelOpen(true); }} className="text-destructive hover:bg-destructive/10"><Ban /> Cancelar reserva</Button>
                 </div>
               )}
+              <button
+                onClick={() => setDelTarget({ id: r.id, clientName: r.client_name, eventDate: r.event_date, eventDateEnd: r.event_date_end, contractNumber: contract?.number ?? null, paidTotal: Number(r.paid_total) || 0 })}
+                className="mx-auto flex items-center gap-1.5 pt-1 text-[13px] font-semibold text-muted-foreground transition-colors hover:text-destructive"
+              >
+                <Trash2 className="h-3.5 w-3.5" /> Excluir reserva e contrato permanentemente
+              </button>
             </>
           )}
         </DialogContent>
@@ -337,6 +345,7 @@ export function ReservationSheet({ reservationId, onClose }: { reservationId: st
       <ContractViewer contract={contract} clientName={r?.client_name} open={viewContract} onOpenChange={setViewContract} />
       <PaymentDialog preset={payPreset} onClose={() => setPayPreset(null)} onSaved={refresh} />
       <ReservationForm open={editOpen} onOpenChange={setEditOpen} editing={r ?? null} onSaved={() => refresh()} />
+      <DeleteReservationDialog target={delTarget} onClose={() => setDelTarget(null)} onDeleted={onClose} />
 
       {/* Cancelar */}
       <Dialog open={cancelOpen} onOpenChange={setCancelOpen}>

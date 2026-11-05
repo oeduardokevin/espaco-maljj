@@ -14,7 +14,7 @@ cd "/c/Users/eduar/Downloads/espaco-maljj"
 npm install
 npm run dev
 # em outra janela do Git Bash:
-start chrome http://localhost:8080
+start chrome http://localhost:5180
 ```
 
 O arquivo `.env.local` (fora do git) precisa ter:
@@ -28,7 +28,7 @@ VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
 
 | Comando | O que faz |
 |---|---|
-| `npm run dev` | servidor local em http://localhost:8080 |
+| `npm run dev` | servidor local em http://localhost:5180 |
 | `npm run typecheck` | checagem de tipos |
 | `npm run lint` | lint |
 | `npm run build` | build de produção em `dist/` |

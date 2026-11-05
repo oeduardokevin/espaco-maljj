@@ -6,11 +6,11 @@ import path from "path";
 export default defineConfig({
   server: {
     host: "::",
-    port: 8080,
+    port: 5180,
     strictPort: true,
     hmr: { overlay: false },
   },
-  preview: { port: 8080 },
+  preview: { port: 5180 },
   plugins: [react()],
   resolve: {
     alias: { "@": path.resolve(__dirname, "./src") },
