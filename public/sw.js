@@ -5,7 +5,8 @@
  * - Push: SEMPRE mostra uma notificação. No iPhone, push que chega sem exibir nada
  *   conta como "silencioso" e, depois de alguns, o iOS cancela a inscrição sem avisar.
  */
-const CACHE_NAME = 'maljj-v2';
+const CACHE_NAME = 'maljj-v3';
+const MAX_ENTRIES = 150; // a cada publicação entram arquivos novos; os antigos saem
 // Registrado com ?dev=1 no "npm run dev": sem cache nenhum, só notificações.
 const DEV = new URL(self.location.href).searchParams.has('dev');
 const PRECACHE_URLS = [
@@ -32,6 +33,13 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
+async function trim(cache) {
+  const keys = await cache.keys();
+  const keep = new Set(PRECACHE_URLS.map((u) => new URL(u, self.location.origin).href));
+  const old = keys.filter((k) => !keep.has(k.url));
+  for (let i = 0; i < old.length - MAX_ENTRIES; i++) await cache.delete(old[i]);
+}
+
 self.addEventListener('fetch', (event) => {
   if (DEV) return;
   const req = event.request;
@@ -55,7 +63,7 @@ self.addEventListener('fetch', (event) => {
       caches.open(CACHE_NAME).then(async (cache) => {
         const cached = await cache.match(req);
         const network = fetch(req)
-          .then((res) => { if (res && res.status === 200) cache.put(req, res.clone()); return res; })
+          .then((res) => { if (res && res.status === 200) cache.put(req, res.clone()).then(() => trim(cache)); return res; })
           .catch(() => cached);
         return cached || network;
       })

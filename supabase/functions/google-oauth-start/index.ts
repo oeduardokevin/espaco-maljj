@@ -38,7 +38,10 @@ Deno.serve(async (req) => {
   let returnTo = "";
   try {
     const url = new URL(body.return_to ?? "");
-    if (!/^https?:$/.test(url.protocol)) throw new Error();
+    // Só volta para endereços do próprio Espaço Maljj (evita redirecionar para sites de fora).
+    const okHost = /^(app\.)?espacomaljj\.com\.br$/.test(url.hostname) || /^espaco-maljj[a-z0-9-]*\.vercel\.app$/.test(url.hostname)
+      || url.hostname === "localhost" || url.hostname === "127.0.0.1";
+    if (!/^https?:$/.test(url.protocol) || !okHost) throw new Error();
     returnTo = `${url.origin}/admin/configuracoes`;
   } catch {
     return json({ error: "Endereço de retorno inválido." }, 400);
