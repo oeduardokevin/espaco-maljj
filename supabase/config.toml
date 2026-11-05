@@ -21,3 +21,6 @@ verify_jwt = false
 
 [functions.backup]
 verify_jwt = false
+
+[functions.notificar]
+verify_jwt = false

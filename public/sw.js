@@ -5,7 +5,9 @@
  * - Push: SEMPRE mostra uma notificação. No iPhone, push que chega sem exibir nada
  *   conta como "silencioso" e, depois de alguns, o iOS cancela a inscrição sem avisar.
  */
-const CACHE_NAME = 'maljj-v1';
+const CACHE_NAME = 'maljj-v2';
+// Registrado com ?dev=1 no "npm run dev": sem cache nenhum, só notificações.
+const DEV = new URL(self.location.href).searchParams.has('dev');
 const PRECACHE_URLS = [
   '/',
   '/offline.html',
@@ -17,7 +19,7 @@ const PRECACHE_URLS = [
 ];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_URLS)));
+  if (!DEV) event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_URLS)));
   self.skipWaiting();
 });
 
@@ -31,6 +33,7 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
+  if (DEV) return;
   const req = event.request;
   if (req.method !== 'GET') return;
 

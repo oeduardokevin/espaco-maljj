@@ -48,12 +48,13 @@ export default function Dashboard() {
     const toReceive = known.reduce((a, r) => a + (r.remaining ?? 0), 0);
 
     const busy = new Set<string>();
-    for (const r of month?.reservations ?? []) { busy.add(r.event_date); if (r.event_date_end) busy.add(r.event_date_end); }
-    for (const b of month?.blocks ?? []) busy.add(b.date);
+    const inMonth = (d: string | null) => !!d && d >= monthStart && d <= monthEnd;
+    for (const r of month?.reservations ?? []) { if (inMonth(r.event_date)) busy.add(r.event_date); if (inMonth(r.event_date_end)) busy.add(r.event_date_end!); }
+    for (const b of month?.blocks ?? []) if (inMonth(b.date)) busy.add(b.date);
     const totalDays = Number(monthEnd.slice(8));
     return {
       next, upcoming: future.slice(next ? 1 : 0, 7), monthCount: thisMonth.length, toConfirm,
-      conflicts: conflictDates.size, inYear, toReceive, freeDays: totalDays - busy.size,
+      conflicts: conflictDates.size, inYear, toReceive, freeDays: Math.max(0, totalDays - busy.size),
     };
   }, [all, month, today, monthStart, monthEnd]);
 

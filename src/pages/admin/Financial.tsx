@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
   AlertTriangle, ArrowDownLeft, ArrowUpRight, ChevronDown, ChevronLeft, ChevronRight, MessageCircle, Plus, Scale, Sparkles, Wallet,
@@ -58,7 +59,8 @@ function chargeText(x: Receivable, s: Settings | undefined) {
 
 export default function Financial() {
   const [ym, setYm] = useState(thisMonth());
-  const [tab, setTab] = useState<Tab>("lancamentos");
+  const [params] = useSearchParams();
+  const [tab, setTab] = useState<Tab>(() => (["lancamentos", "receber", "categorias"].includes(params.get("aba") ?? "") ? params.get("aba") as Tab : "lancamentos"));
   const [filter, setFilter] = useState<Filter>("tudo");
   const [edit, setEdit] = useState<EntryEdit | null>(null);
   const [importOpen, setImportOpen] = useState(false);

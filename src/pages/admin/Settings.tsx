@@ -16,6 +16,7 @@ import { HolidaysSettings } from "@/components/settings/HolidaysSettings";
 import { ContractTemplateSettings } from "@/components/settings/ContractTemplateSettings";
 import { GoogleCalendarSettings } from "@/components/settings/GoogleCalendarSettings";
 import { BackupSettings } from "@/components/settings/BackupSettings";
+import { NotificationSettings } from "@/components/settings/NotificationSettings";
 
 const TABS = [
   { id: "conta", label: "Conta", icon: UserRound },
@@ -24,13 +25,12 @@ const TABS = [
   { id: "contrato", label: "Contrato", icon: FileText },
   { id: "google", label: "Google Agenda", icon: CalendarSync },
   { id: "backup", label: "Backup", icon: DatabaseBackup },
+  { id: "avisos", label: "Notificações", icon: BellRing },
   { id: "aparencia", label: "Aparência", icon: Palette },
 ] as const;
 type TabId = (typeof TABS)[number]["id"];
 
-const UPCOMING = [
-  { icon: BellRing, title: "Notificações", text: "Ativar no celular e testar", stage: 8 },
-];
+
 
 function Section({ icon: Icon, title, children }: { icon: typeof UserRound; title: string; children: React.ReactNode }) {
   return (
@@ -99,6 +99,7 @@ export default function Settings() {
       {tab === "contrato" && <ContractTemplateSettings />}
       {tab === "google" && <GoogleCalendarSettings />}
       {tab === "backup" && <BackupSettings />}
+      {tab === "avisos" && <NotificationSettings />}
 
       {tab === "conta" && (
       <>
@@ -158,23 +159,7 @@ export default function Settings() {
       </div>
       )}
 
-      {tab === "conta" && (
-      <>
-      <h3 className="label mb-3 mt-8">Próximas etapas</h3>
-      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-        {UPCOMING.map(({ icon: Icon, title, text, stage }) => (
-          <div key={title} className="surface flex items-start gap-3 rounded-[20px] p-4 opacity-80">
-            <Icon className="mt-0.5 h-[18px] w-[18px] shrink-0 text-gold-soft" strokeWidth={1.6} />
-            <div className="min-w-0">
-              <p className="text-[15px] font-semibold text-foreground">{title}</p>
-              <p className="mt-0.5 text-[13px] text-muted-foreground">{text}</p>
-              <p className="mt-2 text-xs font-semibold text-gold-soft/80">Etapa {stage}</p>
-            </div>
-          </div>
-        ))}
-      </div>
-      </>
-      )}
+
     </>
   );
 }

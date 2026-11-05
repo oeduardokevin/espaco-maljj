@@ -233,3 +233,32 @@ export const useBackups = () =>
     queryFn: async () => must(await supabase.from("backups").select("*").order("created_at", { ascending: false }).limit(12)) as BackupRun[],
     refetchInterval: (q) => ((q.state.data as BackupRun[] | undefined)?.some((b) => b.status === "rodando") ? 3000 : false),
   });
+
+/* ── Avisos (sino) ───────────────────────────────────────────────────── */
+export interface AppNotification {
+  id: string;
+  created_at: string;
+  kind: string;
+  title: string;
+  body: string | null;
+  url: string | null;
+  reservation_id: string | null;
+  read_by: string[];
+}
+
+export const useNotifications = () =>
+  useQuery({
+    queryKey: ["notifications"],
+    queryFn: async () =>
+      must(await supabase.from("notifications").select("id, created_at, kind, title, body, url, reservation_id, read_by")
+        .order("created_at", { ascending: false }).limit(50)) as AppNotification[],
+    refetchInterval: 60_000,
+    staleTime: 15_000,
+  });
+
+export interface PushDevice { id: string; label: string | null; endpoint: string; created_at: string; last_ok_at: string | null }
+export const usePushDevices = () =>
+  useQuery({
+    queryKey: ["push-devices"],
+    queryFn: async () => must(await supabase.from("push_subscriptions").select("id, label, endpoint, created_at, last_ok_at").order("created_at", { ascending: false })) as PushDevice[],
+  });

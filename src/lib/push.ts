@@ -1,0 +1,79 @@
+/**
+ * Push no navegador: liga/desliga as notificações neste aparelho.
+ * iPhone: só funciona com o painel instalado na Tela de Início (iOS 16.4+), aberto pelo ícone.
+ */
+import { supabase } from "@/integrations/supabase/client";
+
+export const pushSupported = () =>
+  typeof window !== "undefined" && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+
+export const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+export const isStandalone = () =>
+  window.matchMedia?.("(display-mode: standalone)").matches || (navigator as unknown as { standalone?: boolean }).standalone === true;
+
+function urlB64ToUint8Array(base64: string) {
+  const pad = "=".repeat((4 - (base64.length % 4)) % 4);
+  const raw = atob((base64 + pad).replace(/-/g, "+").replace(/_/g, "/"));
+  return Uint8Array.from(raw, (c) => c.charCodeAt(0));
+}
+
+export async function swRegistration(): Promise<ServiceWorkerRegistration> {
+  const existing = await navigator.serviceWorker.getRegistration("/");
+  if (existing) return existing;
+  await navigator.serviceWorker.register(import.meta.env.PROD ? "/sw.js" : "/sw.js?dev=1");
+  return navigator.serviceWorker.ready;
+}
+
+export async function currentSubscription(): Promise<PushSubscription | null> {
+  if (!pushSupported()) return null;
+  const reg = await navigator.serviceWorker.getRegistration("/");
+  return (await reg?.pushManager.getSubscription()) ?? null;
+}
+
+function deviceLabel() {
+  const ua = navigator.userAgent;
+  const os = /iphone/i.test(ua) ? "iPhone" : /ipad/i.test(ua) ? "iPad" : /android/i.test(ua) ? "Android" : /windows/i.test(ua) ? "Windows" : /mac os/i.test(ua) ? "Mac" : "Computador";
+  const br = /edg\//i.test(ua) ? "Edge" : /chrome|crios/i.test(ua) ? "Chrome" : /firefox|fxios/i.test(ua) ? "Firefox" : /safari/i.test(ua) ? "Safari" : "Navegador";
+  return `${os} · ${br}${isStandalone() ? " (app)" : ""}`;
+}
+
+/** Pede permissão e cadastra este aparelho. Devolve uma mensagem de erro amigável ou null. */
+export async function enablePush(): Promise<string | null> {
+  if (!pushSupported()) {
+    return isIOS() && !isStandalone()
+      ? "No iPhone, primeiro instale o painel na Tela de Início (Compartilhar → Adicionar à Tela de Início) e abra por lá."
+      : "Este navegador não aceita notificações.";
+  }
+  const perm = await Notification.requestPermission();
+  if (perm !== "granted") return "As notificações foram bloqueadas. Libere nas configurações do navegador para este site.";
+
+  const { data: key, error } = await supabase.rpc("push_public_key");
+  if (error || !key) return "Não foi possível preparar as notificações. Tente de novo.";
+
+  const reg = await swRegistration();
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64ToUint8Array(key as string) });
+
+  const j = sub.toJSON() as { endpoint: string; keys: { p256dh: string; auth: string } };
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) return "Entre no painel de novo.";
+  await supabase.from("push_subscriptions").delete().eq("endpoint", j.endpoint);
+  const { error: e2 } = await supabase.from("push_subscriptions").insert({
+    user_id: auth.user.id, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth,
+    label: deviceLabel(), user_agent: navigator.userAgent.slice(0, 300),
+  });
+  return e2 ? "Não foi possível salvar este aparelho. Tente de novo." : null;
+}
+
+export async function disablePush() {
+  const sub = await currentSubscription();
+  if (!sub) return;
+  await supabase.from("push_subscriptions").delete().eq("endpoint", sub.endpoint);
+  await sub.unsubscribe().catch(() => undefined);
+}
+
+export async function sendTestPush(): Promise<{ sent: number; devices: number }> {
+  const { data, error } = await supabase.functions.invoke("notificar", { body: { test: true } });
+  if (error) throw error;
+  return data as { sent: number; devices: number };
+}

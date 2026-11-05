@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useState } from "react";
-import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { NavLink, Outlet, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { AnimatePresence, motion, LayoutGroup } from "framer-motion";
 import { LogOut, MoreHorizontal } from "lucide-react";
 import { Ambient } from "@/components/brand/Ambient";
@@ -10,6 +10,8 @@ import { cn } from "@/lib/utils";
 import { MOBILE_PRIMARY, NAV, isActive } from "./nav";
 import { PageFallback } from "./PageFallback";
 import { GoogleAlert } from "./GoogleAlert";
+import { NotificationBell, useNotificationsRealtime } from "./NotificationBell";
+import { ReservationSheet } from "@/components/reservations/ReservationSheet";
 import { ThemeToggle } from "@/components/ThemeToggle";
 
 const SPRING = { type: "spring", stiffness: 520, damping: 40, mass: 0.9 } as const;
@@ -28,6 +30,7 @@ function Sidebar() {
 
   return (
     <aside className="glass-strong fixed bottom-3 left-3 top-3 z-40 hidden w-[244px] flex-col rounded-[28px] p-3 lg:flex">
+      <NotificationBell className="absolute right-3 top-3" />
       <div className="flex justify-center px-4 pb-6 pt-6">
         <Logo className="w-[172px]" />
       </div>
@@ -124,6 +127,7 @@ function MobileTopBar() {
           </AnimatePresence>
         </div>
         <div className="flex items-center gap-2">
+          <NotificationBell />
           <ThemeToggle className="h-9 w-9" />
           <NavLink
             to="/admin/configuracoes"
@@ -236,8 +240,21 @@ function MobileDock() {
   );
 }
 
+/** Links dos avisos (?reserva=id) abrem a ficha da reserva em qualquer tela. */
+function ReservationFromLink() {
+  const [params, setParams] = useSearchParams();
+  const id = params.get("reserva");
+  return (
+    <ReservationSheet
+      reservationId={id}
+      onClose={() => { const p = new URLSearchParams(params); p.delete("reserva"); setParams(p, { replace: true }); }}
+    />
+  );
+}
+
 export default function AdminLayout() {
   const location = useLocation();
+  useNotificationsRealtime();
 
   return (
     <div className="relative min-h-[100dvh]">
@@ -262,6 +279,7 @@ export default function AdminLayout() {
       </main>
 
       <MobileDock />
+      <ReservationFromLink />
     </div>
   );
 }

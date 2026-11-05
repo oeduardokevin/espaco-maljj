@@ -70,6 +70,8 @@ if ("serviceWorker" in navigator && import.meta.env.PROD) {
     navigator.serviceWorker.register("/sw.js").catch((err) => console.error("[SW] Falha ao registrar:", err));
   });
 } else if ("serviceWorker" in navigator) {
-  // Em desenvolvimento, nada de cache: remove registros antigos.
-  navigator.serviceWorker.getRegistrations().then((regs) => regs.forEach((r) => r.unregister()));
+  // Em desenvolvimento: o service worker só cuida das notificações (sem cache, para não atrapalhar o Vite).
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js?dev=1").catch((err) => console.error("[SW] Falha ao registrar:", err));
+  });
 }
