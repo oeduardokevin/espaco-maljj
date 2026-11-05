@@ -128,19 +128,22 @@ export default function Reservar() {
   }
 
   // Escassez real do mês: só sábados, domingos e feriados (as datas mais procuradas).
+  // Quantas datas ainda dá para reservar no mês (todas, não só fim de semana).
   const scarcity = useMemo(() => {
     if (!month.data) return null;
-    let total = 0, free = 0;
+    let total = 0, free = 0, weekendFree = 0;
     for (const d of days) {
       if (!isSameMonth(d, cursor)) continue;
       const k = iso(d);
       if (k <= today || k > windowEnd) continue;
-      const dow = d.getDay();
-      if (!(dow === 0 || dow === 6 || month.data.holidays.has(k))) continue;
       total++;
-      if ((month.data.state.get(k) ?? "livre") === "livre") free++;
+      if ((month.data.state.get(k) ?? "livre") !== "livre") continue;
+      free++;
+      const dow = d.getDay();
+      if (dow === 0 || dow === 6 || month.data.holidays.has(k)) weekendFree++;
     }
-    return { total, free };
+    const level: "esgotado" | "alerta" | "ok" = free === 0 ? "esgotado" : free <= 5 || free / total <= 0.3 ? "alerta" : "ok";
+    return { total, free, weekendFree, level };
   }, [month.data, days, cursor, today, windowEnd]);
 
   const base = date ? priceOf(date, month.data?.holidays)?.price ?? null : null;
@@ -248,25 +251,37 @@ export default function Reservar() {
                 <AnimatePresence initial={false} mode="wait">
                   {monthReady && scarcity && scarcity.total > 0 && (
                     <motion.div
-                      key={from + scarcity.free}
+                      key={from + scarcity.free + scarcity.level}
                       initial={{ opacity: 0, height: 0 }}
                       animate={{ opacity: 1, height: "auto" }}
                       exit={{ opacity: 0, height: 0 }}
                       transition={springSoft}
                       className="overflow-hidden"
                     >
-                      <div className={cn("mb-3 rounded-2xl border px-3 py-2.5", scarcity.free <= 2 ? "border-warning/35 bg-warning/[0.08]" : "border-gold/25 bg-gold/[0.06]")}>
+                      <div className={cn(
+                        "mb-3 rounded-2xl border px-3 py-2.5",
+                        scarcity.level === "esgotado" ? "border-destructive/30 bg-destructive/[0.07]" : scarcity.level === "alerta" ? "border-warning/35 bg-warning/[0.08]" : "border-gold/25 bg-gold/[0.06]",
+                      )}>
                         <p className="flex items-center gap-2 text-[13px] font-bold leading-snug">
-                          {scarcity.free <= 2 ? <Flame className="h-4 w-4 shrink-0 text-warning" /> : <CalendarHeart className="h-4 w-4 shrink-0 text-gold-soft" />}
-                          {scarcity.free === 0
-                            ? `Fins de semana de ${monthName} já reservados`
-                            : scarcity.free <= 2
-                              ? `Só ${scarcity.free === 1 ? "resta 1 data" : `restam ${scarcity.free} datas`} de fim de semana em ${monthName}`
-                              : `${scarcity.free} de ${scarcity.total} fins de semana livres em ${monthName}`}
+                          {scarcity.level === "esgotado" ? <AlertCircle className="h-4 w-4 shrink-0 text-destructive" />
+                            : scarcity.level === "alerta" ? <Flame className="h-4 w-4 shrink-0 text-warning" />
+                            : <CalendarHeart className="h-4 w-4 shrink-0 text-gold-soft" />}
+                          {scarcity.level === "esgotado"
+                            ? `Nenhuma data livre em ${monthName}`
+                            : scarcity.level === "alerta"
+                              ? `Atenção: só ${scarcity.free === 1 ? "resta 1 data livre" : `restam ${scarcity.free} datas livres`} em ${monthName}`
+                              : `${scarcity.free} datas disponíveis em ${monthName}`}
+                        </p>
+                        <p className="mt-0.5 pl-6 text-[12px] text-muted-foreground">
+                          {scarcity.level === "esgotado"
+                            ? "Veja o próximo mês: as datas estão saindo rápido."
+                            : scarcity.weekendFree === 0
+                              ? "Nenhuma no fim de semana — só dias de semana."
+                              : `${scarcity.weekendFree === 1 ? "1 delas é" : `${scarcity.weekendFree} delas são`} em fim de semana ou feriado.`}
                         </p>
                         <div className="mt-2 h-1 overflow-hidden rounded-full bg-tint/[0.08]">
                           <motion.div
-                            className={cn("h-full rounded-full", scarcity.free <= 2 ? "bg-warning" : "bg-gradient-to-r from-gold to-gold-deep")}
+                            className={cn("h-full rounded-full", scarcity.level === "esgotado" ? "bg-destructive" : scarcity.level === "alerta" ? "bg-warning" : "bg-gradient-to-r from-gold to-gold-deep")}
                             initial={{ width: 0 }}
                             animate={{ width: `${Math.round(((scarcity.total - scarcity.free) / scarcity.total) * 100)}%` }}
                             transition={{ ...springSoft, delay: 0.1 }}

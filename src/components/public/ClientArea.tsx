@@ -68,14 +68,16 @@ export function ClientArea({
   onReadContract: () => void;
 }) {
   const r = c.reservation;
+  const payments = c.payments ?? [];
+  const receipts = c.receipts ?? [];
   const number = String(c.number).padStart(4, "0");
   const total = r.total_value;
   const paid = Number(r.paid_total ?? 0);
   const remaining = total != null ? Math.max(Math.round((total - paid) * 100) / 100, 0) : null;
   const dueDeposit = r.deposit_value != null ? Math.max(Math.round((r.deposit_value - paid) * 100) / 100, 0) : 0;
   const confirmed = r.payment_status === "sinal_pago" || r.payment_status === "pago";
-  const pending = c.receipts.filter((x) => x.status === "pendente");
-  const refused = c.receipts.filter((x) => x.status === "recusado");
+  const pending = receipts.filter((x) => x.status === "pendente");
+  const refused = receipts.filter((x) => x.status === "recusado");
   const pendingAmount = pending.reduce((s, x) => s + (x.amount ?? 0), 0);
   const cashDeposit = !confirmed && r.deposit_method === "dinheiro" && dueDeposit > 0 && pending.length === 0;
   const allPaid = total != null && remaining === 0;
@@ -218,11 +220,11 @@ export function ClientArea({
                 <p className={cn("font-display text-[30px] font-semibold leading-none tabular", allPaid && "text-success")}>{allPaid ? "Quitado" : brl(remaining)}</p>
               </div>
 
-              {(c.payments.length > 0 || c.receipts.length > 0) && (
+              {(payments.length > 0 || receipts.length > 0) && (
                 <div className="mt-5 border-t border-border/70 pt-4">
                   <p className="label mb-2.5">Histórico de pagamentos</p>
                   <div className="space-y-2">
-                    {c.payments.map((p, i) => (
+                    {payments.map((p, i) => (
                       <motion.div key={i} variants={rise} className="flex items-center gap-3 rounded-2xl bg-tint/[0.04] px-3.5 py-2.5">
                         <div className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-success/12 text-success"><Check className="h-4 w-4" strokeWidth={3} /></div>
                         <div className="min-w-0 flex-1">
