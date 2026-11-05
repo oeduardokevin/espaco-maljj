@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
-import { AlertTriangle, CalendarCheck2, CalendarSync, ExternalLink, Loader2, RefreshCw, Unplug } from "lucide-react";
+import { AlertTriangle, CalendarCheck2, CalendarSync, ExternalLink, HardDrive, Loader2, RefreshCw, Unplug } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -88,7 +88,7 @@ export function GoogleCalendarSettings() {
     <SettingsSection
       icon={CalendarSync}
       title="Google Agenda"
-      description="Cada reserva, mudança de pagamento, cancelamento e bloqueio aparece sozinho numa agenda “Espaço Maljj — Reservas” no Google."
+      description="Cada reserva, mudança de pagamento, cancelamento e bloqueio aparece sozinho numa agenda “Espaço Maljj — Reservas” no Google. A mesma conexão guarda o backup no Google Drive."
     >
       <AnimatePresence mode="popLayout" initial={false}>
         {connected || broken ? (
@@ -117,12 +117,19 @@ export function GoogleCalendarSettings() {
                   </p>
                 </div>
               </div>
+              {connected && (
+                <p className={g.drive ? "mt-2 text-[12.5px] text-muted-foreground" : "mt-2 text-[12.5px] font-semibold text-warning"}>
+                  {g.drive ? "Backup semanal no Google Drive: liberado." : "Backup no Google Drive ainda não liberado: toque em “Liberar backup no Drive”."}
+                </p>
+              )}
               {g.failed > 0 && <p className="mt-2 text-[12.5px] text-warning">{g.failed} item(ns) não foram para o Google nos últimos 2 dias. Use “Sincronizar tudo de novo”.</p>}
             </div>
 
             <div className="flex flex-wrap gap-2">
               {broken ? (
                 <Button onClick={connect} disabled={!!busy}>{busy === "conectar" ? <Loader2 className="animate-spin" /> : <RefreshCw />} Reconectar</Button>
+              ) : !g.drive ? (
+                <Button onClick={connect} disabled={!!busy}>{busy === "conectar" ? <Loader2 className="animate-spin" /> : <HardDrive />} Liberar backup no Drive</Button>
               ) : (
                 <Button variant="outline" onClick={resync} disabled={!!busy}>{busy === "sync" ? <Loader2 className="animate-spin" /> : <RefreshCw />} Sincronizar tudo de novo</Button>
               )}
@@ -138,6 +145,7 @@ export function GoogleCalendarSettings() {
               <li>• Entre com a conta Google onde a dona quer ver as reservas.</li>
               <li>• O sistema cria uma agenda separada, “Espaço Maljj — Reservas”, sem misturar com os compromissos pessoais.</li>
               <li>• Cores por situação: pré-reserva, pagamento pendente, sinal pago, pago e bloqueios. Lembrete 1 dia antes de cada evento.</li>
+              <li>• A mesma conexão guarda o backup semanal numa pasta “Espaço Maljj — Backups” no Google Drive (o sistema só vê os arquivos que ele mesmo cria).</li>
               <li>• Se a conexão cair, aparece um aviso no painel para reconectar.</li>
             </ul>
             <Button onClick={connect} disabled={!!busy} size="lg" className="w-full sm:w-auto">

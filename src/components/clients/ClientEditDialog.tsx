@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Info, Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -10,6 +10,9 @@ import { ClientFields, emptyClient, type ClientDraft } from "@/components/reserv
 import { LEAD_LABEL } from "@/lib/format";
 import { cpfValid, maskCep, maskCpf, maskPhone, onlyDigits } from "@/lib/masks";
 import type { Client, LeadSource } from "@/lib/types";
+import { useClients } from "@/data/queries";
+import { findDuplicate } from "@/lib/duplicates";
+import { DuplicateHint } from "./DuplicateHint";
 
 const NONE = "nenhuma";
 
@@ -46,6 +49,8 @@ export function ClientEditDialog({
   const [lead, setLead] = useState<string>(NONE);
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
+  const { data: clients } = useClients();
+  const dup = useMemo(() => (open ? findDuplicate(clients, draft, client?.id) : null), [open, clients, draft, client?.id]);
 
   useEffect(() => {
     if (!open) return;
@@ -81,6 +86,9 @@ export function ClientEditDialog({
       lead_source: lead === NONE ? null : (lead as LeadSource),
       notes: orNull(notes),
     };
+
+    if (dup?.by.includes("CPF")) return toast.error(`Esse CPF já é de ${dup.client.name}.`);
+    if (dup && !client) return toast.error(`${dup.client.name} já está cadastrado. Abra o cadastro dele.`);
 
     setSaving(true);
     const res = client
@@ -120,6 +128,7 @@ export function ClientEditDialog({
               </p>
             </div>
           )}
+          <DuplicateHint match={dup} action="Abrir este cliente" onUse={() => { if (dup) { onOpenChange(false); onSaved?.(dup.client.id); } }} />
           <ClientFields value={draft} onChange={setDraft} />
         </section>
 

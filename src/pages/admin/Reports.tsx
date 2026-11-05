@@ -1,27 +1,85 @@
-import { FileBarChart, FileText } from "lucide-react";
+import { useState } from "react";
+import { motion } from "framer-motion";
+import { CalendarRange, ChevronLeft, ChevronRight, FileDown, FileSpreadsheet, Landmark, Loader2, PieChart } from "lucide-react";
+import { toast } from "sonner";
 import { PageHeader } from "@/components/layout/PageHeader";
+import { Button } from "@/components/ui/button";
+import { shiftMonth, thisMonth } from "@/lib/finance";
+import { monthLabel } from "@/lib/format";
+import { accountantCsv, accountantPdf, financePdf, futureCsv, futurePdf } from "@/lib/reportsPdf";
 
-const REPORTS = [
-  { title: "Relatório para o contador", text: "Do dia 1 ao último dia do mês: cliente, CPF, endereço, contato, data da locação e valor pago no dia, com total." },
-  { title: "Locações futuras", text: "Todas as datas preenchidas a partir de hoje, com sinais, pagamentos e quanto falta de cada uma." },
-];
+type Job = "contador-pdf" | "contador-csv" | "futuras-pdf" | "futuras-csv" | "financeiro-pdf";
+
+function MonthPicker({ ym, onChange }: { ym: string; onChange: (v: string) => void }) {
+  return (
+    <div className="glass inline-flex items-center gap-1 rounded-full p-1">
+      <button onClick={() => onChange(shiftMonth(ym, -1))} className="grid h-8 w-8 place-items-center rounded-full hover:bg-tint/[0.06]" aria-label="Mês anterior"><ChevronLeft className="h-4 w-4" /></button>
+      <span className="min-w-[132px] text-center text-[14px] font-semibold ">{monthLabel(ym)}</span>
+      <button onClick={() => onChange(shiftMonth(ym, 1))} className="grid h-8 w-8 place-items-center rounded-full hover:bg-tint/[0.06]" aria-label="Próximo mês"><ChevronRight className="h-4 w-4" /></button>
+    </div>
+  );
+}
 
 export default function Reports() {
+  const [ymA, setYmA] = useState(shiftMonth(thisMonth(), -1));
+  const [ymF, setYmF] = useState(thisMonth());
+  const [busy, setBusy] = useState<Job | null>(null);
+
+  async function run(job: Job, fn: () => Promise<void>) {
+    setBusy(job);
+    try { await fn(); } catch (e) { toast.error(e instanceof Error ? e.message : "Não foi possível gerar o relatório."); } finally { setBusy(null); }
+  }
+  const spin = (j: Job) => busy === j ? <Loader2 className="animate-spin" /> : null;
+
+  const cards = [
+    {
+      icon: Landmark,
+      title: "Relatório para o contador",
+      text: "Do dia 1 ao último dia do mês: nome, CPF, endereço, e-mail, telefone, data da locação e valor pago no dia (sinal e demais pagamentos), com o total.",
+      extra: <MonthPicker ym={ymA} onChange={setYmA} />,
+      actions: (
+        <>
+          <Button onClick={() => run("contador-pdf", () => accountantPdf(ymA))} disabled={!!busy}>{spin("contador-pdf") ?? <FileDown />} PDF</Button>
+          <Button variant="outline" onClick={() => run("contador-csv", () => accountantCsv(ymA))} disabled={!!busy}>{spin("contador-csv") ?? <FileSpreadsheet />} Planilha</Button>
+        </>
+      ),
+    },
+    {
+      icon: CalendarRange,
+      title: "Locações futuras",
+      text: "Todas as datas preenchidas a partir de hoje, com nome, data e telefone, todos os sinais e pagamentos de cada uma e quanto falta.",
+      extra: null,
+      actions: (
+        <>
+          <Button onClick={() => run("futuras-pdf", futurePdf)} disabled={!!busy}>{spin("futuras-pdf") ?? <FileDown />} PDF</Button>
+          <Button variant="outline" onClick={() => run("futuras-csv", futureCsv)} disabled={!!busy}>{spin("futuras-csv") ?? <FileSpreadsheet />} Planilha</Button>
+        </>
+      ),
+    },
+    {
+      icon: PieChart,
+      title: "Financeiro do mês",
+      text: "Entradas, despesas pagas, saldo, despesas por categoria e contas a pagar do mês.",
+      extra: <MonthPicker ym={ymF} onChange={setYmF} />,
+      actions: <Button onClick={() => run("financeiro-pdf", () => financePdf(ymF))} disabled={!!busy}>{spin("financeiro-pdf") ?? <FileDown />} PDF</Button>,
+    },
+  ];
+
   return (
     <>
-      <PageHeader title="Relatórios" subtitle="PDF com a marca, prontos para enviar" />
-      <div className="grid gap-3 md:grid-cols-2">
-        {REPORTS.map((r) => (
-          <div key={r.title} className="surface rounded-[24px] p-5">
+      <PageHeader title="Relatórios" subtitle="PDF com a marca e planilha para o Excel" />
+      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        {cards.map((r, i) => (
+          <motion.div key={r.title} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ type: "spring", stiffness: 260, damping: 28, delay: i * 0.05 }}
+            className="surface flex flex-col rounded-[24px] p-5">
             <div className="glass mb-5 grid h-11 w-11 place-items-center rounded-xl text-gold-soft">
-              <FileText className="h-5 w-5" strokeWidth={1.6} />
+              <r.icon className="h-5 w-5" strokeWidth={1.6} />
             </div>
             <p className="text-lg font-bold tracking-tight">{r.title}</p>
-            <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">{r.text}</p>
-            <p className="mt-5 inline-flex items-center gap-2 text-xs font-semibold text-gold-soft/80">
-              <FileBarChart className="h-3.5 w-3.5" /> Disponível na etapa 7
-            </p>
-          </div>
+            <p className="mt-2 flex-1 text-[14.5px] leading-relaxed text-muted-foreground">{r.text}</p>
+            {r.extra && <div className="mt-4">{r.extra}</div>}
+            <div className="mt-4 flex flex-wrap gap-2">{r.actions}</div>
+          </motion.div>
         ))}
       </div>
     </>

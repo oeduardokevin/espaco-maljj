@@ -142,7 +142,8 @@ export async function downloadContractPdf(c: ContractPdfInput, clientName?: stri
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `Contrato ${String(c.number).padStart(4, "0")} - ${clientName || c.signer_name || "Espaço Maljj"}.pdf`;
+  // Sem acentos: o Chrome troca nomes com "ç"/"ã" por "download".
+  a.download = `Contrato ${String(c.number).padStart(4, "0")} - ${clientName || c.signer_name || "Espaco Maljj"}.pdf`.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 4000);
 }

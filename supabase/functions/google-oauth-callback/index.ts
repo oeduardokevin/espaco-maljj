@@ -54,7 +54,7 @@ Deno.serve(async (req) => {
     if (!String(tok.scope ?? "").includes("calendar")) return back(st.return_to, { google: "erro", motivo: "permissao" });
 
     const email = emailFromIdToken(tok.id_token);
-    const { data: prev } = await admin.from("google_connection").select("email, calendar_id, refresh_token").eq("id", 1).single();
+    const { data: prev } = await admin.from("google_connection").select("email, calendar_id, refresh_token, drive_folder_id").eq("id", 1).single();
     const auth = { Authorization: `Bearer ${tok.access_token}` };
 
     // Reaproveita a agenda se for a mesma conta e ela ainda existir; senão cria.
@@ -83,6 +83,8 @@ Deno.serve(async (req) => {
       refresh_token: tok.refresh_token ?? (prev?.email === email ? prev?.refresh_token : null),
       expires_at: new Date(Date.now() + (Number(tok.expires_in ?? 3600) - 60) * 1000).toISOString(),
       status: "conectado",
+      scopes: String(tok.scope ?? ""),
+      drive_folder_id: prev?.email === email ? prev?.drive_folder_id ?? null : null,
       last_error: null,
       connected_at: new Date().toISOString(),
       connected_by: st.user_id,

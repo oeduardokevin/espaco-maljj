@@ -155,3 +155,43 @@ export interface ContractTemplate {
   active: boolean;
   updated_at: string;
 }
+
+/* ── Financeiro ───────────────────────────────────────────────────────── */
+export type FinanceMethod = "pix" | "dinheiro" | "cartao" | "boleto" | "transferencia" | "outro";
+
+export interface ExpenseCategory {
+  id: string;
+  name: string;
+  sort: number;
+}
+
+export interface Expense {
+  id: string;
+  category_id: string;
+  description: string;
+  amount: number;
+  date: string;
+  paid: boolean;
+  method: FinanceMethod | null;
+  attachment_path: string | null;
+  source: "manual" | "ia";
+  notes: string | null;
+  created_at: string;
+}
+
+export interface Income {
+  id: string;
+  description: string;
+  amount: number;
+  date: string;
+  method: FinanceMethod | null;
+  attachment_path: string | null;
+  source: "manual" | "ia";
+  notes: string | null;
+  created_at: string;
+}
+
+/** Pagamento de reserva com o nome do cliente (para o financeiro e relatórios). */
+export interface PaymentWithClient extends Payment {
+  reservation: { id: string; event_date: string; client: { name: string } | null } | null;
+}

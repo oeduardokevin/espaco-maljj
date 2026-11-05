@@ -15,3 +15,9 @@ verify_jwt = false
 
 [functions.google-sync]
 verify_jwt = false
+
+[functions.ler-financeiro]
+verify_jwt = false
+
+[functions.backup]
+verify_jwt = false

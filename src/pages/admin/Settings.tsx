@@ -15,6 +15,7 @@ import { ReceiptAiSettings } from "@/components/settings/ReceiptAiSettings";
 import { HolidaysSettings } from "@/components/settings/HolidaysSettings";
 import { ContractTemplateSettings } from "@/components/settings/ContractTemplateSettings";
 import { GoogleCalendarSettings } from "@/components/settings/GoogleCalendarSettings";
+import { BackupSettings } from "@/components/settings/BackupSettings";
 
 const TABS = [
   { id: "conta", label: "Conta", icon: UserRound },
@@ -22,12 +23,12 @@ const TABS = [
   { id: "feriados", label: "Feriados", icon: CalendarCog },
   { id: "contrato", label: "Contrato", icon: FileText },
   { id: "google", label: "Google Agenda", icon: CalendarSync },
+  { id: "backup", label: "Backup", icon: DatabaseBackup },
   { id: "aparencia", label: "Aparência", icon: Palette },
 ] as const;
 type TabId = (typeof TABS)[number]["id"];
 
 const UPCOMING = [
-  { icon: DatabaseBackup, title: "Backup", text: "Automático a cada 15 dias + gerar agora", stage: 7 },
   { icon: BellRing, title: "Notificações", text: "Ativar no celular e testar", stage: 8 },
 ];
 
@@ -97,6 +98,7 @@ export default function Settings() {
       {tab === "feriados" && <HolidaysSettings />}
       {tab === "contrato" && <ContractTemplateSettings />}
       {tab === "google" && <GoogleCalendarSettings />}
+      {tab === "backup" && <BackupSettings />}
 
       {tab === "conta" && (
       <>

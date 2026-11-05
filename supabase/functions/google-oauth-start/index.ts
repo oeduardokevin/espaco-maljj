@@ -9,7 +9,12 @@ const cors = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 
-const SCOPES = ["openid", "email", "https://www.googleapis.com/auth/calendar.app.created"].join(" ");
+// Agenda: só a agenda que o sistema cria. Drive: só os arquivos/pastas que o sistema cria (backups).
+const SCOPES = [
+  "openid", "email",
+  "https://www.googleapis.com/auth/calendar.app.created",
+  "https://www.googleapis.com/auth/drive.file",
+].join(" ");
 const REDIRECT = `${Deno.env.get("SUPABASE_URL")}/functions/v1/google-oauth-callback`;
 
 Deno.serve(async (req) => {

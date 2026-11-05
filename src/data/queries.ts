@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { sharedRequest } from "@/lib/sharedRequest";
-import type { Block, Client, Contract, ContractTemplate, Holiday, Payment, Receipt, ReservationRow, Settings } from "@/lib/types";
+import type { Block, Client, Contract, ContractTemplate, Expense, ExpenseCategory, Holiday, Income, Payment, PaymentWithClient, Receipt, ReservationRow, Settings } from "@/lib/types";
+import { monthRange } from "@/lib/finance";
 
 const RES_COLS =
   "id, client_id, client_name, client_phone, client_email, client_cpf, event_date, event_date_end, kind, time_slot, " +
@@ -160,6 +161,8 @@ export interface GoogleStatus {
   last_sync_at: string | null;
   last_error: string | null;
   has_calendar: boolean;
+  /** Drive liberado (backup no Google Drive). */
+  drive: boolean;
   pending: number;
   failed: number;
 }
@@ -175,4 +178,58 @@ export const useGoogleStatus = (fast = false) =>
     },
     refetchInterval: (q) => ((q.state.data as GoogleStatus | undefined)?.pending ? 4000 : fast ? 15000 : 60000),
     staleTime: 3000,
+  });
+
+/* ── Financeiro ───────────────────────────────────────────────────────── */
+export interface FinanceMonth {
+  payments: PaymentWithClient[];
+  expenses: Expense[];
+  incomes: Income[];
+}
+
+export async function fetchFinance(from: string, to: string): Promise<FinanceMonth> {
+  const [p, e, i] = await Promise.all([
+    supabase
+      .from("payments")
+      .select("id, reservation_id, amount, paid_at, kind, method, receipt_path, notes, created_at, reservation:reservations(id, event_date, client:clients(name))")
+      .gte("paid_at", from).lte("paid_at", to).order("paid_at", { ascending: false }),
+    supabase.from("expenses").select("*").gte("date", from).lte("date", to).order("date", { ascending: false }),
+    supabase.from("incomes").select("*").gte("date", from).lte("date", to).order("date", { ascending: false }),
+  ]);
+  return {
+    payments: must(p) as unknown as PaymentWithClient[],
+    expenses: must(e) as Expense[],
+    incomes: must(i) as Income[],
+  };
+}
+
+export const useFinanceMonth = (ym: string) => {
+  const { from, to } = monthRange(ym);
+  return useQuery({ queryKey: ["finance", from, to], queryFn: () => fetchFinance(from, to) });
+};
+
+export const useExpenseCategories = () =>
+  useQuery({
+    queryKey: ["expense-categories"],
+    queryFn: async () => must(await supabase.from("expense_categories").select("id, name, sort").order("sort").order("name")) as ExpenseCategory[],
+    staleTime: 5 * 60_000,
+  });
+
+export interface BackupRun {
+  id: string;
+  created_at: string;
+  trigger: "auto" | "manual";
+  status: "rodando" | "ok" | "parcial" | "erro";
+  storage_prefix: string | null;
+  drive_folder_url: string | null;
+  files: { name: string; size: number; drive: boolean }[];
+  counts: Record<string, number> | null;
+  error: string | null;
+}
+
+export const useBackups = () =>
+  useQuery({
+    queryKey: ["backups"],
+    queryFn: async () => must(await supabase.from("backups").select("*").order("created_at", { ascending: false }).limit(12)) as BackupRun[],
+    refetchInterval: (q) => ((q.state.data as BackupRun[] | undefined)?.some((b) => b.status === "rodando") ? 3000 : false),
   });

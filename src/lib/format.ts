@@ -94,3 +94,26 @@ export function initials(name: string) {
   const p = name.trim().split(/\s+/);
   return ((p[0]?.[0] || "") + (p.length > 1 ? p[p.length - 1][0] : "")).toUpperCase();
 }
+
+export const METHOD_LABEL: Record<string, string> = {
+  pix: "Pix",
+  dinheiro: "Dinheiro",
+  cartao: "Cartão",
+  boleto: "Boleto",
+  transferencia: "Transferência",
+  outro: "Outro",
+};
+
+export const PAY_KIND_LABEL: Record<string, string> = {
+  sinal: "Sinal",
+  restante: "Restante",
+  parcial: "Parcial",
+  outro: "Pagamento",
+};
+
+/** "novembro de 2026" a partir de "2026-11". */
+export function monthLabel(ym: string) {
+  const [y, m] = ym.split("-").map(Number);
+  const s = new Date(y, m - 1, 15).toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}

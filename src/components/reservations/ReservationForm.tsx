@@ -7,6 +7,8 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { ClientFields, emptyClient, type ClientDraft } from "./ClientFields";
+import { DuplicateHint } from "@/components/clients/DuplicateHint";
+import { findDuplicate } from "@/lib/duplicates";
 import { useClients, useSettings } from "@/data/queries";
 import { addDays, dbError, generateContract, priceFor, saveReservation } from "@/data/actions";
 import { brl, formatCpf, formatPhone, timeSlotLabel } from "@/lib/format";
@@ -84,6 +86,8 @@ export function ReservationForm({
     return (clients ?? []).filter((c) => norm(c.name).includes(t) || (d.length >= 3 && ((c.cpf || "").includes(d) || (c.phone || "").includes(d)))).slice(0, 6);
   }, [q, clients]);
 
+  const dup = useMemo(() => (newClient ? findDuplicate(clients, newClient) : null), [newClient, clients]);
+
   const finalTotal = custom ? parseMoney(total) : calc?.total_value ?? null;
   const deposit = finalTotal != null && settings ? Math.round(finalTotal * settings.deposit_percent) / 100 : null;
 
@@ -97,6 +101,7 @@ export function ReservationForm({
     try {
       let clientId = client?.id;
       if (!clientId && newClient) {
+        if (dup) throw new Error(`${dup.client.name} já está cadastrado. Toque em “Usar este cliente”.`);
         if (newClient.name.trim().split(/\s+/).length < 2) throw new Error("Informe o nome completo do cliente.");
         if (newClient.cpf && !cpfValid(newClient.cpf)) throw new Error("CPF inválido.");
         const { data, error } = await supabase.from("clients").insert({
@@ -164,6 +169,7 @@ export function ReservationForm({
             </div>
           ) : newClient ? (
             <div className="space-y-3">
+              <DuplicateHint match={dup} action="Usar este cliente" onUse={() => { if (dup) { setClient(dup.client); setNewClient(null); } }} />
               <ClientFields value={newClient} onChange={setNewClient} />
               <button className="text-[14px] font-semibold text-gold-soft" onClick={() => setNewClient(null)}>Buscar cliente já cadastrado</button>
             </div>

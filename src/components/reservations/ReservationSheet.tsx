@@ -10,7 +10,9 @@ import { Button } from "@/components/ui/button";
 import { ContractStatusBadge, ContractViewer } from "@/components/contract/ContractViewer";
 import { PaymentDialog, type PaymentPreset } from "./PaymentDialog";
 import { ReservationForm } from "./ReservationForm";
-import { fetchReservationById, useReservationExtras } from "@/data/queries";
+import { fetchReservationById, useReservationExtras, useSettings } from "@/data/queries";
+import { daysBetween, dueDate } from "@/lib/finance";
+import { todayISO } from "@/lib/dates";
 import { cancelReservation, contractLink, dbError, deletePayment, generateContract, readReceipt, receiptUrl, rejectReceipt } from "@/data/actions";
 import { ReceiptAiBadge, ReceiptAiDetails } from "./ReceiptAi";
 import {
@@ -38,6 +40,7 @@ function ReceiptThumb({ r, onOpen }: { r: Receipt; onOpen: (url: string, mime: s
 /** Ficha completa do agendamento (abre ao tocar numa reserva da agenda). */
 export function ReservationSheet({ reservationId, onClose }: { reservationId: string | null; onClose: () => void }) {
   const qc = useQueryClient();
+  const { data: settings } = useSettings();
   const { data: r, isLoading } = useQuery({
     queryKey: ["reservation", reservationId],
     queryFn: () => fetchReservationById(reservationId!),
@@ -57,7 +60,7 @@ export function ReservationSheet({ reservationId, onClose }: { reservationId: st
   useEffect(() => { if (!reservationId) { setViewContract(false); setPreview(null); } }, [reservationId]);
 
   const refresh = () => Promise.all(
-    ["calendar", "reservations", "reservation", "reservation-extras", "contracts", "receipts", "client-res"].map((k) => qc.invalidateQueries({ queryKey: [k] })),
+    ["calendar", "reservations", "reservation", "reservation-extras", "contracts", "receipts", "client-res", "finance"].map((k) => qc.invalidateQueries({ queryKey: [k] })),
   );
 
   const contract = extras?.contract ?? null;
@@ -172,6 +175,15 @@ export function ReservationSheet({ reservationId, onClose }: { reservationId: st
                 <div><p className="text-muted-foreground">Total</p><p className="tabular font-bold">{r.total_value == null ? "A definir" : brl(r.total_value)}</p></div>
                 <div><p className="text-muted-foreground">Pago</p><p className="tabular font-bold">{brl(r.paid_total)}</p></div>
                 <div><p className="text-muted-foreground">Falta</p><p className="tabular font-bold">{r.remaining == null ? "—" : brl(r.remaining)}</p></div>
+                {r.status === "reservada" && (r.remaining ?? 0) > 0 && r.payment_status !== "nao_informado" && (() => {
+                  const due = dueDate(r, settings);
+                  const d = daysBetween(todayISO(), due);
+                  return (
+                    <p className={cn("col-span-3 text-[13px]", d < 0 ? "font-semibold text-destructive" : d <= 7 ? "text-warning" : "text-muted-foreground")}>
+                      Restante até {dateBR(due)}{d < 0 ? ` · ${-d} ${-d === 1 ? "dia" : "dias"} de atraso` : d === 0 ? " · vence hoje" : ""}
+                    </p>
+                  );
+                })()}
                 {(r.addon_gas || r.addon_fliperama) && (
                   <p className="col-span-3 text-[13px] text-muted-foreground">Adicionais: {[r.addon_gas && "gás", r.addon_fliperama && "fliperama"].filter(Boolean).join(" e ")}</p>
                 )}
