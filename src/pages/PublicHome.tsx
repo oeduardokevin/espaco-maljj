@@ -52,12 +52,13 @@ export default function PublicHome() {
         </div>
       </motion.div>
 
-      <Link
-        to="/entrar"
-        className="absolute bottom-[calc(var(--safe-bottom)+20px)] text-sm font-medium text-muted-foreground/80 transition-colors hover:text-muted-foreground"
-      >
-        Área da equipe
-      </Link>
+      <nav className="absolute bottom-[calc(var(--safe-bottom)+20px)] flex items-center gap-3 text-sm font-medium text-muted-foreground/80">
+        <Link to="/privacidade" className="transition-colors hover:text-muted-foreground">Privacidade</Link>
+        <span aria-hidden>·</span>
+        <Link to="/termos" className="transition-colors hover:text-muted-foreground">Termos</Link>
+        <span aria-hidden>·</span>
+        <Link to="/entrar" className="transition-colors hover:text-muted-foreground">Área da equipe</Link>
+      </nav>
     </div>
   );
 }

@@ -13,6 +13,8 @@ import { isStandalonePWA } from "@/lib/pwa";
 
 const AdminLayout = lazy(() => import("@/components/layout/AdminLayout"));
 const PublicHome = lazy(() => import("@/pages/PublicHome"));
+const PrivacyPage = lazy(() => import("@/pages/public/Legal").then((m) => ({ default: m.PrivacyPage })));
+const TermsPage = lazy(() => import("@/pages/public/Legal").then((m) => ({ default: m.TermsPage })));
 const Login = lazy(() => import("@/pages/Login"));
 const FirstAccess = lazy(() => import("@/pages/FirstAccess"));
 const NotFound = lazy(() => import("@/pages/NotFound"));
@@ -97,6 +99,8 @@ export default function App() {
                   <Route path="/" element={<PublicRoot />} />
                   <Route path="/app" element={<AppEntry />} />
                   <Route path="/reservar" element={<Reservar />} />
+                  <Route path="/privacidade" element={<PrivacyPage />} />
+                  <Route path="/termos" element={<TermsPage />} />
                   <Route path="/contrato/:token" element={<ContractPage />} />
                   <Route path="/entrar" element={<LoginRoute />} />
                   <Route
