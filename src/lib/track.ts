@@ -9,6 +9,8 @@
  *   para não perder o último clique quando a pessoa sai da página).
  */
 
+import { hostKind, isStaffBrowser } from "@/lib/hosts";
+
 const URL_ = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.replace(/\/+$/, "");
 const KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined;
 const VID_KEY = "maljj-vid";
@@ -48,6 +50,7 @@ export function trackingDisabled(): boolean {
   if ((navigator as Navigator & { webdriver?: boolean }).webdriver) return true;
   if (/bot|crawl|spider|slurp|preview|headless|lighthouse|vercel/i.test(navigator.userAgent)) return true;
   if (/^(localhost|127\.|192\.168\.)/.test(location.hostname)) return true;
+  if (hostKind() === "app" || isStaffBrowser()) return true; // painel, ou navegador de alguém da equipe
   try {
     if (localStorage.getItem("maljj-auth")) return true; // alguém da equipe logado neste aparelho
     if (localStorage.getItem("maljj-notrack") === "1") return true;

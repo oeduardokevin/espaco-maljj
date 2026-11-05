@@ -5,6 +5,16 @@ import "@fontsource-variable/manrope";
 import "./index.css";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { isChunkLoadError, reloadForStaleChunk } from "./lib/chunkReload";
+import { hostKind } from "./lib/hosts";
+
+// O app instalável (PWA) é o painel: o manifesto só existe no app.espacomaljj.com.br
+// (e nos endereços de teste). No site dos clientes o navegador não oferece instalar o painel.
+if (hostKind() !== "site") {
+  const link = document.createElement("link");
+  link.rel = "manifest";
+  link.href = "/manifest.json";
+  document.head.appendChild(link);
+}
 
 // Depois de um deploy novo, abas antigas pedem arquivos que não existem mais:
 // recarrega uma vez (com trava) para pegar a versão nova.

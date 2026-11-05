@@ -11,6 +11,7 @@ import { BootScreen } from "@/components/layout/PageFallback";
 import { Button } from "@/components/ui/button";
 import { isStandalonePWA } from "@/lib/pwa";
 import { pageName, track } from "@/lib/track";
+import { hostKind, wrongHostTarget } from "@/lib/hosts";
 
 const AdminLayout = lazy(() => import("@/components/layout/AdminLayout"));
 const PublicHome = lazy(() => import("@/pages/PublicHome"));
@@ -34,14 +35,25 @@ const SiteMetrics = lazy(() => import("@/pages/admin/SiteMetrics"));
 function PageTracker() {
   const { pathname } = useLocation();
   useEffect(() => {
-    if (/^\/(admin|entrar|primeiro-acesso|app|bio)(\/|$)/.test(pathname)) return;
+    if (hostKind() === "app" || /^\/(admin|entrar|primeiro-acesso|app|bio)(\/|$)/.test(pathname)) return;
     track("pagina", pageName(pathname));
   }, [pathname]);
   return null;
 }
 
-/** Link da bio do Instagram: espaco-maljj.vercel.app/bio → início, marcado como Instagram. */
-const BIO_TARGET = "/?utm_source=instagram&utm_medium=bio&utm_campaign=link_na_bio";
+/** Link da bio do Instagram: espacomaljj.com.br/bio → direto na agenda da reserva, marcado como Instagram. */
+const BIO_TARGET = "/reservar?utm_source=instagram&utm_medium=bio&utm_campaign=link_na_bio";
+
+/**
+ * Site em espacomaljj.com.br e painel em app.espacomaljj.com.br:
+ * quem abre uma página no endereço errado é levado para o certo (com o mesmo caminho).
+ */
+function HostGuard({ children }: { children: React.ReactNode }) {
+  const { pathname, search, hash } = useLocation();
+  const target = wrongHostTarget(pathname, search, hash);
+  useEffect(() => { if (target) window.location.replace(target); }, [target]);
+  return target ? <BootScreen /> : <>{children}</>;
+}
 
 // Se alguma leitura do banco falhar, avisa na tela (antes a tela só ficava zerada, sem dizer nada).
 let lastLoadError = 0;
@@ -97,7 +109,7 @@ function AppEntry() {
 
 /** Raiz: visitante vê o site; app aberto pelo ícone vai direto para o painel. */
 function PublicRoot() {
-  if (isStandalonePWA()) return <AppEntry />;
+  if (isStandalonePWA() || hostKind() === "app") return <AppEntry />;
   return <PublicHome />;
 }
 
@@ -110,6 +122,7 @@ export default function App() {
           <AuthProvider>
             <BrowserRouter>
               <PageTracker />
+              <HostGuard>
               <Suspense fallback={<BootScreen />}>
                 <Routes>
                   <Route path="/" element={<PublicRoot />} />
@@ -141,6 +154,7 @@ export default function App() {
                   <Route path="*" element={<NotFound />} />
                 </Routes>
               </Suspense>
+              </HostGuard>
               <Toaster />
             </BrowserRouter>
           </AuthProvider>

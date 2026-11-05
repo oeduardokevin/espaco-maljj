@@ -1,3 +1,4 @@
+import { siteOrigin } from "@/lib/hosts";
 import { supabase } from "@/integrations/supabase/client";
 import { getAuthUserId } from "@/lib/authUser";
 import type { Contract } from "@/lib/types";
@@ -13,11 +14,8 @@ export function dbError(e: unknown, fallback = "Não foi possível concluir."): 
 }
 
 /** Endereço público do site (Vercel/domínio). No computador local os links para o cliente continuam apontando para o site no ar. */
-export const siteUrl = () => {
-  const env = (import.meta.env.VITE_SITE_URL as string | undefined)?.replace(/\/+$/, "");
-  const local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(window.location.hostname);
-  return env && local ? env : window.location.origin;
-};
+/** Endereço público do site (links de contrato e de divulgação), mesmo quando o painel está no app.espacomaljj.com.br. */
+export const siteUrl = () => siteOrigin();
 export const contractLink = (token: string) => `${siteUrl()}/contrato/${token}`;
 
 export async function generateContract(reservationId: string): Promise<Contract> {

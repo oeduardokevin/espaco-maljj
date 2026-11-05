@@ -14,6 +14,7 @@ import { NotificationBell, useNotificationsRealtime } from "./NotificationBell";
 import { ReservationSheet } from "@/components/reservations/ReservationSheet";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { OnboardingHost } from "@/components/onboarding/Onboarding";
+import { markStaffBrowser } from "@/lib/hosts";
 
 const SPRING = { type: "spring", stiffness: 520, damping: 40, mass: 0.9 } as const;
 
@@ -256,6 +257,8 @@ function ReservationFromLink() {
 export default function AdminLayout() {
   const location = useLocation();
   useNotificationsRealtime();
+  // Navegador da equipe: o site (espacomaljj.com.br) não conta essas visitas nas métricas.
+  useEffect(() => { markStaffBrowser(); }, []);
 
   return (
     <div className="relative min-h-[100dvh]">

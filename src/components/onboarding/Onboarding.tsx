@@ -15,6 +15,7 @@ import { firstName, useAuth } from "@/hooks/useAuth";
 import { currentSubscription, enablePush, isIOS, pushSupported, sendTestPush } from "@/lib/push";
 import { canPromptInstall, isStandalonePWA, onInstallAvailability, promptInstall } from "@/lib/pwa";
 import { cn } from "@/lib/utils";
+import { appOrigin, siteOrigin } from "@/lib/hosts";
 import { dismissPushPrompt, pushPromptDismissed, TOUR_EVENT, type TourStart } from "./tour";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
@@ -119,7 +120,7 @@ function ArtSite() {
   return (
     <Frame>
       <div className="flex items-center gap-2 rounded-full bg-tint/[0.06] px-3 py-1.5 text-[11px] text-muted-foreground">
-        <Lock className="h-3 w-3" /> {typeof window !== "undefined" ? window.location.host : "espaco-maljj.vercel.app"}/reservar
+        <Lock className="h-3 w-3" /> {siteOrigin().replace(/^https?:\/\//, "")}/reservar
       </div>
       <div className="mt-3 space-y-2">
         {[
@@ -289,7 +290,7 @@ function StepItem({ n, icon: Icon, children }: { n: number; icon: LucideIcon; ch
 function IPhoneSteps() {
   return (
     <ol className="space-y-3">
-      <StepItem n={1} icon={Globe}>Abra <b>{window.location.host}/entrar</b> no <b>Safari</b> do iPhone.</StepItem>
+      <StepItem n={1} icon={Globe}>Abra <b>{appOrigin().replace(/^https?:\/\//, "")}</b> no <b>Safari</b> do iPhone.</StepItem>
       <StepItem n={2} icon={Share}>Toque em <b>Compartilhar</b> (quadrado com a seta para cima). Se não aparecer, toque primeiro em <b>•••</b>.</StepItem>
       <StepItem n={3} icon={SquarePlus}>Role a lista e toque em <b>Adicionar à Tela de Início</b>. Deixe ligado <b>Abrir como App Web</b>.</StepItem>
       <StepItem n={4} icon={Check}>Toque em <b>Adicionar</b>. O ícone <b>Maljj</b> aparece na tela do celular.</StepItem>

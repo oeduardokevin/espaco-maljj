@@ -185,7 +185,7 @@ function Links() {
   return (
     <Card icon={Link2} title="Links para divulgar" subtitle="Use estes links para saber de onde veio cada pessoa.">
       <div className="space-y-2">
-        <CopyLink label="Bio do Instagram" url={`${base}/bio`} hint="Coloque na bio. Aparece como Instagram › link_na_bio." />
+        <CopyLink label="Bio do Instagram" url={`${base}/bio`} hint="Coloque na bio: abre direto na agenda da reserva. Aparece como Instagram › link_na_bio." />
         <CopyLink label="Stories do Instagram" url={`${base}/?utm_source=instagram&utm_medium=stories`} hint="Para o adesivo de link nos stories." />
         <CopyLink label="Status do WhatsApp" url={`${base}/?utm_source=whatsapp&utm_medium=status`} hint="Para divulgar no status ou em grupos." />
         <CopyLink label="Direto para a reserva" url={`${base}/reservar?utm_source=instagram&utm_medium=direct`} hint="Para mandar no direct de quem já quer reservar." />
