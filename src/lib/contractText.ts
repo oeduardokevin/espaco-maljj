@@ -49,6 +49,7 @@ export const TEMPLATE_VARS: { key: string; label: string }[] = [
   { key: "VALOR_SINAL", label: "Valor do sinal" },
   { key: "VALOR_RESTANTE", label: "Restante" },
   { key: "PRAZO_RESTANTE", label: "Prazo do restante" },
+  { key: "PIX_TIPO", label: "Tipo da chave (CPF, CNPJ…)" },
   { key: "PIX_CHAVE", label: "Chave Pix" },
   { key: "PIX_TITULAR", label: "Titular do Pix" },
   { key: "PIX_BANCO", label: "Banco" },

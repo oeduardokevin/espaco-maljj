@@ -21,5 +21,5 @@ export interface PublicContract {
   };
   payments: { amount: number; paid_at: string; kind: string; method: string }[];
   receipts: { status: "pendente" | "recusado"; created_at: string; amount: number | null }[];
-  pix: { key: string; holder: string; bank: string };
+  pix: { key: string; holder: string; bank: string; type?: string | null };
 }

@@ -1,8 +1,9 @@
 import { lazy, Suspense } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MotionConfig } from "framer-motion";
 import { Toaster } from "@/components/ui/sonner";
+import { toast } from "sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider, useAuth } from "@/hooks/useAuth";
 import { ThemeProvider } from "@/hooks/useTheme";
@@ -25,7 +26,17 @@ const Financial = lazy(() => import("@/pages/admin/Financial"));
 const Reports = lazy(() => import("@/pages/admin/Reports"));
 const Settings = lazy(() => import("@/pages/admin/Settings"));
 
+// Se alguma leitura do banco falhar, avisa na tela (antes a tela só ficava zerada, sem dizer nada).
+let lastLoadError = 0;
 const queryClient = new QueryClient({
+  queryCache: new QueryCache({
+    onError: (error) => {
+      if (Date.now() - lastLoadError < 8000) return;
+      lastLoadError = Date.now();
+      console.error("[carregar]", error);
+      toast.error("Não foi possível carregar parte dos dados. Atualize a página; se continuar, avise o suporte.", { duration: 8000 });
+    },
+  }),
   defaultOptions: {
     queries: { staleTime: 60_000, gcTime: 10 * 60_000, refetchOnWindowFocus: false, retry: 1 },
   },

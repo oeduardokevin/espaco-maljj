@@ -15,14 +15,14 @@ const json = (body: unknown, status = 200) =>
 const MODEL = Deno.env.get("OPENAI_MODEL") || "gpt-4o-mini";
 const norm = (s: unknown) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 
-const prompt = (cats: string[], holder: string, cnpj: string) => `Você organiza o financeiro de um espaço de festas: ${holder} (CNPJ ${cnpj}).
+const prompt = (cats: string[], holder: string, key: string) => `Você organiza o financeiro de um espaço de festas, o Espaço Maljj (CNPJ 46.941.905/0001-67). O dinheiro do espaço é recebido na chave Pix ${key}, em nome de ${holder}.
 Leia a imagem ou o PDF (nota fiscal, cupom, recibo, comprovante de pagamento, boleto ou extrato bancário) e liste os lançamentos.
 Sempre do ponto de vista do espaço:
 - "despesa": dinheiro que o espaço PAGOU (compra, conta de luz/água/internet, salário/diária de funcionário, manutenção, imposto, tarifa bancária, Pix enviado).
 - "entrada": dinheiro que o espaço RECEBEU (Pix recebido, depósito, transferência recebida, pagamento de cliente).
 Regras:
 - Nota fiscal, cupom, recibo de compra ou boleto pago = UMA despesa com o valor TOTAL (não liste item por item).
-- Comprovante de Pix/transferência: se o ${holder} (ou CNPJ ${cnpj}) é quem recebeu, é entrada; se é quem pagou, é despesa.
+- Comprovante de Pix/transferência: se quem recebeu foi ${holder}, a chave ${key} ou o Espaço Maljj, é entrada; se um deles aparece como pagador, é despesa.
 - Extrato bancário: um lançamento por linha de movimentação (créditos = entrada, débitos = despesa). Ignore linhas de saldo, totais e rendimento zerado.
 - valor: número positivo em reais (ex.: 162.5). data: AAAA-MM-DD (se o ano não aparecer, use o ano do documento).
 - descricao: curta e clara em português (ex.: "Produtos de limpeza — Supermercado BH", "Conta de luz CEMIG out/2026", "Pix recebido de Maria Souza").

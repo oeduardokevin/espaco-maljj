@@ -168,11 +168,22 @@ Deno.serve(async (req) => {
       notes.push(!x.eh_comprovante ? "A imagem não parece ser um comprovante de pagamento." : "Não deu para ler o valor com segurança.");
     } else {
       // Recebedor
-      const keyDigits = onlyDigits(st.pix_key);
-      const docDigits = onlyDigits(`${x.recebedor_documento ?? ""}${x.recebedor_chave ?? ""}`);
-      const holderWord = norm(st.pix_holder).split(/\s+/).find((w) => w.length >= 4 && w !== "espaco") || "maljj";
-      const nameOk = norm(x.recebedor_nome).includes(holderWord) || norm(x.recebedor_nome).includes("maljj");
-      const docOk = keyDigits.length >= 6 && docDigits.length >= 6 && (docDigits.includes(keyDigits) || keyDigits.includes(docDigits));
+      // Chave de qualquer tipo (CPF, CNPJ, telefone, e-mail, aleatória). CPF/CNPJ costumam vir mascarados
+      // ("***.968.736-**"): basta o trecho visível estar dentro da chave cadastrada.
+      const keyDigits = onlyDigits(st.pix_key).replace(/^55(?=\d{10,11}$)/, "");
+      const keyText = String(st.pix_key ?? "").trim().toLowerCase();
+      const docOk = [x.recebedor_documento, x.recebedor_chave].some((v) => {
+        if (!v) return false;
+        if (keyText.includes("@") || /^[0-9a-f-]{36}$/.test(keyText)) return String(v).trim().toLowerCase() === keyText;
+        const d = onlyDigits(v).replace(/^55(?=\d{10,11}$)/, "");
+        return keyDigits.length >= 6 && d.length >= 6 && (keyDigits.includes(d) || d.includes(keyDigits));
+      });
+      // Nome: pelo menos 2 palavras do titular (ou todas, se tiver só uma) aparecem no nome do recebedor.
+      const STOP = new Set(["ltda", "me", "epp", "eireli", "espaco", "de", "da", "do", "das", "dos", "e"]);
+      const holderWords = norm(st.pix_holder).split(/\s+/).filter((w) => w.length >= 3 && !STOP.has(w));
+      const recv = norm(x.recebedor_nome);
+      const hits = holderWords.filter((w) => recv.split(/\s+/).includes(w)).length;
+      const nameOk = recv.includes("maljj") || (holderWords.length > 0 && hits >= Math.min(2, holderWords.length));
       if (!nameOk && !docOk) flag(`Recebedor não parece ser o ${st.pix_holder} (${x.recebedor_nome ?? "sem nome"}).`);
 
       // Situação

@@ -7,8 +7,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { readReceipt } from "@/data/actions";
 import { brl } from "@/lib/format";
-import { formatPixKey } from "@/lib/masks";
 import { pixPayload } from "@/lib/pix";
+import { PIX_TYPE_SHORT, displayPixKey, guessPixType, type PixKeyType } from "@/lib/pixKey";
 import { whatsappLink } from "@/lib/venue";
 import { springSoft, tap } from "@/lib/motionPresets";
 import { cn } from "@/lib/utils";
@@ -25,7 +25,7 @@ export function PixPanel({
   amount, pix, number, token, title, txSuffix = "", onSent, framed = true,
 }: {
   amount: number;
-  pix: { key: string; holder: string; bank: string };
+  pix: { key: string; holder: string; bank: string; type?: string | null };
   number: number;
   token: string;
   title: string;
@@ -92,9 +92,9 @@ export function PixPanel({
       </div>
       <Button onClick={() => payload && copy(payload, "Código Pix")} size="lg" className="w-full"><Copy /> Copiar código Pix copia e cola</Button>
       <div className="rounded-2xl bg-tint/[0.04] p-4">
-        <p className="text-[12px] text-muted-foreground">Chave Pix (CNPJ)</p>
+        <p className="text-[12px] text-muted-foreground">Chave Pix ({PIX_TYPE_SHORT[(pix.type as PixKeyType) || guessPixType(pix.key)]})</p>
         <div className="mt-1 flex items-center gap-2">
-          <p className="tabular flex-1 text-[16px] font-bold">{formatPixKey(pix.key)}</p>
+          <p className="tabular flex-1 text-[16px] font-bold">{displayPixKey(pix.type, pix.key)}</p>
           <motion.button whileTap={tap} onClick={() => copy(pix.key, "Chave Pix")} className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border px-3 text-[13px] font-semibold hover:border-gold/50"><Copy className="h-3.5 w-3.5" /> Copiar</motion.button>
         </div>
       </div>

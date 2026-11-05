@@ -8,12 +8,14 @@ import { useSettings } from "@/data/queries";
 import type { Settings } from "@/lib/types";
 import { SettingsSection } from "./SettingsSection";
 import { MoneyInput } from "@/components/form/MoneyInput";
-import { formatPixKey, moneyInput, onlyDigits, parseMoney } from "@/lib/masks";
+import { moneyInput, parseMoney } from "@/lib/masks";
+import { PIX_PLACEHOLDER, PIX_TYPE_LABEL, displayPixKey, guessPixType, maskPixInput, normalizePixKey, pixKeyError, type PixKeyType } from "@/lib/pixKey";
+import { cn } from "@/lib/utils";
 
 type Form = Record<
   "price_weekday" | "price_weekend" | "addon_gas" | "addon_fliperama" | "package_natal" | "package_ano_novo" | "deposit_percent" | "remaining_due_days",
   string
-> & { pix_key: string; pix_holder: string; pix_bank: string };
+> & { pix_key: string; pix_key_type: PixKeyType; pix_holder: string; pix_bank: string };
 
 const toForm = (s: Settings): Form => ({
   price_weekday: moneyInput(s.price_weekday),
@@ -24,7 +26,8 @@ const toForm = (s: Settings): Form => ({
   package_ano_novo: moneyInput(s.package_ano_novo),
   deposit_percent: String(s.deposit_percent ?? ""),
   remaining_due_days: s.remaining_due_days == null ? "" : String(s.remaining_due_days),
-  pix_key: formatPixKey(s.pix_key),
+  pix_key: displayPixKey(s.pix_key_type, s.pix_key),
+  pix_key_type: (s.pix_key_type as PixKeyType) || guessPixType(s.pix_key),
   pix_holder: s.pix_holder,
   pix_bank: s.pix_bank,
 });
@@ -63,13 +66,16 @@ export function PricesSettings() {
       package_ano_novo: parseMoney(f.package_ano_novo),
       deposit_percent: num(f.deposit_percent),
       remaining_due_days: f.remaining_due_days.trim() === "" ? null : Math.round(Number(f.remaining_due_days)),
-      pix_key: /^[\d.\-/\s]+$/.test(f.pix_key.trim()) ? onlyDigits(f.pix_key) : f.pix_key.trim(),
+      pix_key: normalizePixKey(f.pix_key_type, f.pix_key),
+      pix_key_type: f.pix_key_type,
       pix_holder: f.pix_holder.trim(),
       pix_bank: f.pix_bank.trim(),
     };
     const required = ["price_weekday", "price_weekend", "addon_gas", "addon_fliperama", "deposit_percent"] as const;
     if (required.some((k) => payload[k] == null || Number.isNaN(payload[k]))) return toast.error("Preencha os valores obrigatórios.");
-    if (!payload.pix_key) return toast.error("Informe a chave Pix.");
+    const pixErr = pixKeyError(f.pix_key_type, payload.pix_key);
+    if (pixErr) return toast.error(pixErr);
+    if (payload.pix_holder.length < 3) return toast.error("Informe o nome do titular da chave Pix.");
     setSaving(true);
     const { error } = await supabase.from("settings").update(payload).eq("id", 1);
     setSaving(false);
@@ -99,7 +105,7 @@ export function PricesSettings() {
         )}
       </SettingsSection>
 
-      <SettingsSection icon={Landmark} title="Sinal e Pix" description="A reserva só é confirmada com o sinal.">
+      <SettingsSection icon={Landmark} title="Sinal e Pix" description="A reserva só é confirmada com o sinal. A chave Pix vai no QR Code, no contrato e na conferência dos comprovantes; ao trocar, os contratos ainda não assinados são atualizados.">
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block">
             <span className="label mb-2 block">Sinal (% do total)</span>
@@ -112,16 +118,35 @@ export function PricesSettings() {
             <span className="label mb-2 block">Prazo do restante (dias antes do evento)</span>
             <input className="field tabular" inputMode="numeric" placeholder="A definir" value={f.remaining_due_days} onChange={(e) => set("remaining_due_days")(e.target.value.replace(/\D/g, ""))} />
           </label>
+          <div className="sm:col-span-2">
+            <span className="label mb-2 block">Tipo da chave Pix</span>
+            <div className="flex flex-wrap gap-2">
+              {(Object.keys(PIX_TYPE_LABEL) as PixKeyType[]).map((t) => (
+                <button key={t} type="button"
+                  onClick={() => setF({ ...f, pix_key_type: t, pix_key: t === f.pix_key_type ? f.pix_key : "" })}
+                  className={cn("h-10 rounded-full border px-4 text-[14px] font-semibold transition-colors",
+                    f.pix_key_type === t ? "pill-active text-gold-soft" : "border-border text-foreground/75 hover:bg-tint/[0.05]")}>
+                  {PIX_TYPE_LABEL[t]}
+                </button>
+              ))}
+            </div>
+          </div>
           <label className="block">
-            <span className="label mb-2 block">Chave Pix (CNPJ)</span>
-            <input className="field tabular" value={f.pix_key} onChange={(e) => set("pix_key")(e.target.value)} onBlur={() => set("pix_key")(formatPixKey(f.pix_key))} />
+            <span className="label mb-2 block">Chave Pix ({PIX_TYPE_LABEL[f.pix_key_type]})</span>
+            <input
+              className="field tabular"
+              inputMode={f.pix_key_type === "email" ? "email" : f.pix_key_type === "aleatoria" ? "text" : "numeric"}
+              placeholder={PIX_PLACEHOLDER[f.pix_key_type]}
+              value={f.pix_key}
+              onChange={(e) => set("pix_key")(maskPixInput(f.pix_key_type, e.target.value))}
+            />
           </label>
           <label className="block">
             <span className="label mb-2 block">Banco</span>
             <input className="field" value={f.pix_bank} onChange={(e) => set("pix_bank")(e.target.value)} />
           </label>
           <label className="block sm:col-span-2">
-            <span className="label mb-2 block">Titular</span>
+            <span className="label mb-2 block">Titular (nome que aparece no Pix)</span>
             <input className="field" value={f.pix_holder} onChange={(e) => set("pix_holder")(e.target.value)} />
           </label>
         </div>

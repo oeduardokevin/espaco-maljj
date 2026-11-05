@@ -14,6 +14,7 @@ import { useAllReservations, useExpenseCategories, useFinanceMonth, useSettings 
 import { receivables, shiftMonth, thisMonth, type Receivable } from "@/lib/finance";
 import { brl, dateBR, firstWord, METHOD_LABEL, monthLabel, PAY_KIND_LABEL, waLink } from "@/lib/format";
 import { todayISO } from "@/lib/dates";
+import { PIX_TYPE_SHORT, displayPixKey, guessPixType, type PixKeyType } from "@/lib/pixKey";
 import { capVariants } from "@/lib/listMotion";
 import { cn } from "@/lib/utils";
 import type { Expense, Income, PaymentWithClient, Settings } from "@/lib/types";
@@ -49,7 +50,7 @@ function Segmented<T extends string>({ id, value, onChange, items }: { id: strin
 function chargeText(x: Receivable, s: Settings | undefined) {
   const name = firstWord(x.r.client_name);
   const ev = dateBR(x.r.event_date, { day: "2-digit", month: "2-digit" });
-  const pix = s?.pix_key ? `\n\nPix (CNPJ): ${s.pix_key.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5")}\n${s.pix_holder ?? ""}` : "";
+  const pix = s?.pix_key ? `\n\nPix (${PIX_TYPE_SHORT[(s.pix_key_type as PixKeyType) || guessPixType(s.pix_key)]}): ${displayPixKey(s.pix_key_type, s.pix_key)}\n${s.pix_holder ?? ""} · ${s.pix_bank ?? ""}` : "";
   return x.days < 0
     ? `Olá, ${name}! Tudo bem? Aqui é do Espaço Maljj. O prazo do restante da sua festa do dia ${ev} venceu em ${dateBR(x.due, { day: "2-digit", month: "2-digit" })}. Falta ${brl(x.r.remaining)}. Consegue acertar hoje?${pix}\n\nSe já pagou, é só mandar o comprovante aqui. Obrigado!`
     : `Olá, ${name}! Tudo bem? Aqui é do Espaço Maljj. Passando para lembrar do restante da sua festa do dia ${ev}: ${brl(x.r.remaining)}, até ${dateBR(x.due, { day: "2-digit", month: "2-digit" })}.${pix}\n\nQualquer dúvida, é só chamar!`;

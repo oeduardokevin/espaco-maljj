@@ -16,8 +16,8 @@ const EXAMPLE: Record<string, string> = {
   DATA_EVENTO: "12 de junho de 2027", HORARIO_EVENTO: "10h às 22h", CAPACIDADE: "100", PRECO_SEMANA: "R$ 500,00",
   PRECO_FIM_DE_SEMANA: "R$ 900,00", PRECO_GAS: "R$ 40,00", PRECO_FLIPERAMA: "R$ 30,00", GAS: "Sim", FLIPERAMA: "Não",
   VALOR_LOCACAO: "R$ 900,00", VALOR_ADICIONAIS: "R$ 40,00", VALOR_TOTAL: "R$ 940,00", PERCENTUAL_SINAL: "30%",
-  VALOR_SINAL: "R$ 282,00", VALOR_RESTANTE: "R$ 658,00", PRAZO_RESTANTE: "5 de junho de 2027", PIX_CHAVE: "46941905000167",
-  PIX_TITULAR: "Espaço Maljj LTDA", PIX_BANCO: "Banco Inter", DATA_ASSINATURA: "4 de novembro de 2026",
+  VALOR_SINAL: "R$ 282,00", VALOR_RESTANTE: "R$ 658,00", PRAZO_RESTANTE: "5 de junho de 2027", PIX_CHAVE: "136.968.736-24", PIX_TIPO: "CPF",
+  PIX_TITULAR: "Maria Alice Rocha Santos", PIX_BANCO: "Banco Inter", DATA_ASSINATURA: "4 de novembro de 2026",
 };
 
 function fileToBase64(file: File): Promise<string> {

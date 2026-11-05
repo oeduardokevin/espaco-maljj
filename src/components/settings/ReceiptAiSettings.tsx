@@ -27,7 +27,7 @@ export function ReceiptAiSettings() {
     <SettingsSection
       icon={ScanText}
       title="Leitura do comprovante (IA)"
-      description="Quando o cliente envia o comprovante, a IA lê e confere: recebedor (CNPJ / Espaço Maljj), valor do sinal, data, se o Pix foi concluído (e não só agendado) e se o mesmo comprovante já foi usado."
+      description="Quando o cliente envia o comprovante, a IA lê e confere: recebedor (a chave Pix e o titular cadastrados), valor do sinal, data, se o Pix foi concluído (e não só agendado) e se o mesmo comprovante já foi usado."
     >
       <label className="flex cursor-pointer items-start justify-between gap-4 rounded-2xl border border-border/70 bg-tint/[0.03] p-4">
         <span className="min-w-0">
