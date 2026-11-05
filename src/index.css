@@ -150,6 +150,19 @@
     text-rendering: optimizeLegibility;
   }
 
+  /* Nada pode alargar a página na horizontal (ex.: tela entrando de lado na troca de etapa):
+     no celular isso faz o navegador "afastar" a tela e a barra de baixo sai do lugar. */
+  html,
+  body {
+    overflow-x: hidden;
+  }
+  @supports (overflow: clip) {
+    html,
+    body {
+      overflow-x: clip;
+    }
+  }
+
   body {
     @apply bg-background font-sans text-[15px] leading-relaxed text-foreground antialiased;
     min-height: 100dvh;

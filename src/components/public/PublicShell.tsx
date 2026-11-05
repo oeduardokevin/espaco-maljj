@@ -25,7 +25,7 @@ export function PublicShell({
   }, []);
 
   return (
-    <div className="relative min-h-[100dvh]">
+    <div className="relative min-h-[100dvh] overflow-x-clip">
       <Ambient intensity={0.75} />
       {/* Header fixo de ponta a ponta, em vidro, com um fio dourado no topo. */}
       <motion.header
