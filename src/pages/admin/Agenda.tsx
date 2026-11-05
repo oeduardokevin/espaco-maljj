@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ReservationSheet } from "@/components/reservations/ReservationSheet";
 import { ReservationForm } from "@/components/reservations/ReservationForm";
+import { BlockDialog } from "@/components/reservations/BlockDialog";
 import { ContractStatusBadge, ContractViewer } from "@/components/contract/ContractViewer";
 import { cn } from "@/lib/utils";
 import { todayISO } from "@/lib/dates";
@@ -165,7 +166,9 @@ function ReservationCard({ r, onOpen }: { r: ReservationRow; onOpen: (id: string
   );
 }
 
-function DayPanel({ day, price, onOpen, onNew }: { day: DayInfo; price: number | null; onOpen: (id: string) => void; onNew: (date: string) => void }) {
+function DayPanel({ day, price, onOpen, onNew, onBlock }: {
+  day: DayInfo; price: number | null; onOpen: (id: string) => void; onNew: (date: string) => void; onBlock: (date: string, block?: Block) => void;
+}) {
   const list = day.reservations;
   return (
     <div className="space-y-3">
@@ -184,10 +187,11 @@ function DayPanel({ day, price, onOpen, onNew }: { day: DayInfo; price: number |
       {day.block && (
         <div className="surface flex items-start gap-3 rounded-2xl p-4">
           <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-tint/[0.06]"><Lock className="h-4 w-4" /></div>
-          <div>
+          <div className="min-w-0 flex-1">
             <p className="font-bold">Data bloqueada</p>
             <p className="text-[13px] text-muted-foreground">Motivo: {day.block.reason}</p>
           </div>
+          <Button size="sm" variant="outline" onClick={() => onBlock(day.date, day.block)}>Editar</Button>
         </div>
       )}
 
@@ -199,7 +203,10 @@ function DayPanel({ day, price, onOpen, onNew }: { day: DayInfo; price: number |
           <p className="mt-2 font-bold">Data livre</p>
           <p className="text-[13px] text-muted-foreground">Disponível para reserva.</p>
           {day.date >= todayISO() && (
-            <Button size="sm" className="mt-4" onClick={() => onNew(day.date)}><Plus /> Reservar esta data</Button>
+            <div className="mt-4 flex flex-wrap justify-center gap-2">
+              <Button size="sm" onClick={() => onNew(day.date)}><Plus /> Reservar esta data</Button>
+              <Button size="sm" variant="outline" onClick={() => onBlock(day.date)}><Lock /> Bloquear</Button>
+            </div>
           )}
         </div>
       )}
@@ -220,6 +227,8 @@ export default function Agenda() {
   const [formOpen, setFormOpen] = useState(false);
   const { data: settings } = useSettings();
   const openNew = (date?: string) => { setNewDate(date ?? null); setFormOpen(true); };
+  const [blockState, setBlockState] = useState<{ date: string | null; block: Block | null } | null>(null);
+  const openBlock = (date?: string | null, block?: Block) => setBlockState({ date: date ?? null, block: block ?? null });
 
   const range = useMemo(() => {
     if (view === "semana") {
@@ -293,7 +302,12 @@ export default function Agenda() {
       <PageHeader
         title="Agenda"
         subtitle="Reservas, pacotes e dias de manutenção"
-        actions={<Button onClick={() => openNew()} className="hidden sm:inline-flex"><Plus /> Nova reserva</Button>}
+        actions={
+          <div className="hidden gap-2 sm:flex">
+            <Button variant="outline" onClick={() => openBlock(selected >= today ? selected : today)}><Lock /> Bloquear datas</Button>
+            <Button onClick={() => openNew()}><Plus /> Nova reserva</Button>
+          </div>
+        }
       />
 
       {/* Resumo do mês — celular: faixa compacta */}
@@ -522,7 +536,7 @@ export default function Agenda() {
                   exit={{ opacity: 0, y: -6 }}
                   transition={{ duration: 0.2 }}
                 >
-                  <DayPanel day={selectedDay} price={priceFor(selected)} onOpen={setOpenId} onNew={openNew} />
+                  <DayPanel day={selectedDay} price={priceFor(selected)} onOpen={setOpenId} onNew={openNew} onBlock={openBlock} />
                 </motion.div>
               </AnimatePresence>
             </div>
@@ -531,6 +545,7 @@ export default function Agenda() {
       </div>
 
       <ReservationSheet reservationId={openId} onClose={() => setOpenId(null)} />
+      <BlockDialog open={!!blockState} onOpenChange={(o) => !o && setBlockState(null)} date={blockState?.date} block={blockState?.block} />
       <ReservationForm open={formOpen} onOpenChange={setFormOpen} initialDate={newDate ?? undefined} onSaved={(id) => setOpenId(id)} />
     </>
   );

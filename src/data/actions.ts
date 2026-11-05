@@ -123,3 +123,40 @@ export async function readReceipt(receiptId: string, token?: string) {
   if (error) throw error;
   return data as { status: string; notes?: string[]; valor?: number; auto_confirmed?: boolean; error?: string };
 }
+
+/**
+ * Bloqueia um ou vários dias (manutenção, uso da família…). Dias que já têm
+ * reserva ativa ou já estão bloqueados são pulados e devolvidos em `skipped`.
+ */
+export async function blockDates(from: string, to: string, reason: string) {
+  const days: string[] = [];
+  for (let d = new Date(from + "T12:00:00"); d <= new Date(to + "T12:00:00"); d.setDate(d.getDate() + 1)) {
+    days.push(d.toISOString().slice(0, 10));
+  }
+  if (days.length > 62) throw new Error("Bloqueie no máximo 2 meses de uma vez.");
+  const [{ data: res }, { data: blk }] = await Promise.all([
+    supabase.from("reservations").select("event_date, event_date_end").neq("status", "cancelada").lte("event_date", to).gte("event_date", addDays(from, -2)),
+    supabase.from("blocks").select("date").gte("date", from).lte("date", to),
+  ]);
+  const busy = new Set<string>((blk ?? []).map((b) => b.date as string));
+  for (const r of res ?? []) {
+    for (const d of days) if (d >= (r.event_date as string) && d <= ((r.event_date_end as string | null) ?? (r.event_date as string))) busy.add(d);
+  }
+  const free = days.filter((d) => !busy.has(d));
+  if (free.length) {
+    const uid = await getAuthUserId();
+    const { error } = await supabase.from("blocks").insert(free.map((date) => ({ date, reason: reason.trim(), source: "painel", created_by: uid })));
+    if (error) throw error;
+  }
+  return { blocked: free, skipped: days.filter((d) => busy.has(d)) };
+}
+
+export async function updateBlockReason(id: string, reason: string) {
+  const { error } = await supabase.from("blocks").update({ reason: reason.trim() }).eq("id", id);
+  if (error) throw error;
+}
+
+export async function unblockDate(id: string) {
+  const { error } = await supabase.from("blocks").delete().eq("id", id);
+  if (error) throw error;
+}
