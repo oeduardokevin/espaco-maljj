@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { Loader2, Paperclip } from "lucide-react";
 import { toast } from "sonner";
+import { MoneyInput } from "@/components/form/MoneyInput";
+import { moneyInput, parseMoney } from "@/lib/masks";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { dbError, registerPayment } from "@/data/actions";
@@ -40,14 +42,14 @@ export function PaymentDialog({ preset, onClose, onSaved }: { preset: PaymentPre
 
   useEffect(() => {
     if (!preset) return;
-    setAmount(preset.suggested ? preset.suggested.toFixed(2).replace(".", ",") : "");
+    setAmount(preset.suggested ? moneyInput(preset.suggested) : "");
     setKind(preset.kind ?? "sinal");
     setDate(todayISO()); setMethod("pix"); setNotes(""); setFile(null);
   }, [preset]);
 
   async function save() {
     if (!preset) return;
-    const v = Number(amount.replace(/\./g, "").replace(",", "."));
+    const v = parseMoney(amount);
     if (!v || v <= 0) return toast.error("Informe o valor pago.");
     setSaving(true);
     try {
@@ -78,10 +80,7 @@ export function PaymentDialog({ preset, onClose, onSaved }: { preset: PaymentPre
           <div className="grid grid-cols-2 gap-3">
             <label className="block">
               <span className="label mb-2 block">Valor</span>
-              <div className="relative">
-                <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 font-semibold text-muted-foreground">R$</span>
-                <input className="field pl-11 tabular" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d.,]/g, ""))} autoFocus />
-              </div>
+              <MoneyInput value={amount} onChange={setAmount} autoFocus />
             </label>
             <label className="block">
               <span className="label mb-2 block">Data do pagamento</span>

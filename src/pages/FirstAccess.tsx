@@ -54,7 +54,7 @@ export default function FirstAccess() {
               className="glass rounded-[30px] p-6 sm:p-7"
             >
               <Mark className="mb-6 h-10 w-auto" />
-              <h1 className="font-display text-[32px] leading-tight tracking-wide">Boas-vindas ao seu painel</h1>
+              <h1 className="font-display text-[32px] leading-tight">Boas-vindas ao seu painel</h1>
               <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
                 Aqui ficam as reservas, os contratos, a agenda e o financeiro do Espaço Maljj. Antes de começar, dois passos rápidos.
               </p>
@@ -84,7 +84,7 @@ export default function FirstAccess() {
               transition={{ duration: 0.45, ease: EASE }}
               className="glass rounded-[30px] p-6 sm:p-7"
             >
-              <h1 className="font-display text-[32px] leading-tight tracking-wide">Crie sua senha</h1>
+              <h1 className="font-display text-[32px] leading-tight">Crie sua senha</h1>
               <p className="mb-6 mt-3 text-[15px] leading-relaxed text-muted-foreground">
                 A senha que você recebeu é provisória. Escolha uma só sua — ninguém mais vai saber.
               </p>
@@ -111,7 +111,7 @@ export default function FirstAccess() {
               >
                 <Check className="h-7 w-7" strokeWidth={2.4} />
               </motion.div>
-              <h1 className="font-display text-[32px] tracking-wide">Tudo pronto{name ? `, ${name.split(" ")[0]}` : ""}</h1>
+              <h1 className="font-display text-[32px]">Tudo pronto{name ? `, ${name.split(" ")[0]}` : ""}</h1>
               <p className="mt-2 text-[15px] text-muted-foreground">Abrindo o painel…</p>
             </motion.div>
           )}

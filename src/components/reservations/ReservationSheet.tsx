@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  AlertTriangle, Ban, Copy, Eye, FilePlus2, FileSignature, Gift, Image as ImageIcon, Loader2, MessageCircle,
+  AlertTriangle, Ban, Banknote, Copy, Eye, FilePlus2, FileSignature, Gift, Image as ImageIcon, Loader2, MessageCircle,
   Pencil, Phone, Plus, Receipt as ReceiptIcon, Trash2, X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -228,6 +228,11 @@ export function ReservationSheet({ reservationId, onClose }: { reservationId: st
                     </button>
                   )}
                 </div>
+                {extras?.depositMethod === "dinheiro" && r.payment_status === "pendente" && r.status !== "cancelada" && (
+                  <p className="mb-2 flex items-center gap-2 rounded-2xl border border-gold/30 bg-gold/[0.08] px-4 py-2.5 text-[13px] font-medium">
+                    <Banknote className="h-4 w-4 shrink-0 text-gold-soft" /> O cliente escolheu pagar o sinal em dinheiro. Registre quando receber.
+                  </p>
+                )}
                 <div className="space-y-2">
                   {(extras?.payments ?? []).map((p) => (
                     <div key={p.id} className="surface flex items-center gap-3 rounded-2xl px-4 py-2.5">

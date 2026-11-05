@@ -12,8 +12,8 @@ export default {
     },
     extend: {
       fontFamily: {
-        // Italiana: serifa fina de alto contraste, conversa com a logo art déco.
-        display: ['"Italiana"', "Georgia", "serif"],
+        // Fraunces: serifa elegante e legível em títulos (peso 600), conversa com a logo sem perder leitura.
+        display: ['"Fraunces Variable"', '"Fraunces"', "Georgia", "serif"],
         // Manrope: sem serifa de leitura fácil (x-height alta, números claros) para todo o texto.
         sans: ['"Manrope Variable"', '"Manrope"', "system-ui", "sans-serif"],
       },

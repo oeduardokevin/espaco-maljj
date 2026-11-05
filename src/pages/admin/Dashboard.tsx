@@ -64,7 +64,7 @@ export default function Dashboard() {
     <>
       <motion.header initial="hidden" animate="show" custom={0} variants={item} className="mb-7">
         <p className="text-[15px] text-muted-foreground">{longToday()}</p>
-        <h1 className="mt-1 font-display text-[36px] leading-tight tracking-wide lg:text-[44px]">
+        <h1 className="mt-1 font-display text-[36px] leading-tight lg:text-[44px]">
           {greeting()}{name ? `, ${name}` : ""}.
         </h1>
       </motion.header>

@@ -36,7 +36,7 @@ function NoAccess() {
   const { signOut, user } = useAuth();
   return (
     <div className="flex min-h-[100dvh] flex-col items-center justify-center gap-4 px-6 text-center">
-      <p className="font-display text-3xl tracking-wide">Sem acesso ao painel</p>
+      <p className="font-display text-3xl">Sem acesso ao painel</p>
       <p className="max-w-sm text-muted-foreground">A conta {user?.email} não faz parte da equipe do Espaço Maljj.</p>
       <Button variant="outline" onClick={signOut}>Sair</Button>
     </div>

@@ -97,13 +97,15 @@ export interface ContractListRow extends Contract {
 }
 
 export async function fetchReservationExtras(reservationId: string) {
-  const [contract, payments, receipts] = await Promise.all([
+  const [contract, payments, receipts, res] = await Promise.all([
     supabase.from("contracts").select("*").eq("reservation_id", reservationId).neq("status", "cancelado").maybeSingle(),
     supabase.from("payments").select("*").eq("reservation_id", reservationId).order("paid_at"),
     supabase.from("receipts").select("*").eq("reservation_id", reservationId).order("created_at", { ascending: false }),
+    supabase.from("reservations").select("deposit_method").eq("id", reservationId).maybeSingle(),
   ]);
   if (contract.error) throw new Error(contract.error.message);
   return {
+    depositMethod: ((res.data as { deposit_method: "pix" | "dinheiro" | null } | null)?.deposit_method) ?? null,
     contract: (contract.data as Contract | null) ?? null,
     payments: (payments.data as Payment[]) ?? [],
     receipts: (receipts.data as Receipt[]) ?? [],

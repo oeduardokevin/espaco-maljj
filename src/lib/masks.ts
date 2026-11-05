@@ -44,3 +44,35 @@ export async function lookupCep(cep: string): Promise<CepResult | null> {
     return null;
   }
 }
+
+/* ── Dinheiro: o campo mostra "1.234,56" enquanto digita (centavos da direita para a esquerda) ── */
+export function maskMoney(v: string) {
+  const d = onlyDigits(v).replace(/^0+(?=\d)/, "").slice(0, 11);
+  if (!d) return "";
+  const cents = d.padStart(3, "0");
+  const int = cents.slice(0, -2).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  return `${int},${cents.slice(-2)}`;
+}
+/** "1.234,56" → 1234.56 (vazio → null). */
+export function parseMoney(v: string): number | null {
+  const d = onlyDigits(v);
+  return d ? Number(d) / 100 : null;
+}
+/** 1234.56 → "1.234,56" para preencher o campo. */
+export function moneyInput(n: number | null | undefined) {
+  return n == null || Number.isNaN(Number(n)) ? "" : maskMoney(Math.round(Number(n) * 100).toString());
+}
+
+export function formatCnpj(v: string | null | undefined) {
+  const d = onlyDigits(v || "");
+  return d.length === 14 ? `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5, 8)}/${d.slice(8, 12)}-${d.slice(12)}` : v || "";
+}
+/** Chave Pix legível: CNPJ, CPF ou telefone formatados; e-mail e chave aleatória como vieram. */
+export function formatPixKey(v: string | null | undefined) {
+  const s = (v || "").trim();
+  if (/@/.test(s) || /[a-f0-9-]{32,}/i.test(s)) return s;
+  const d = onlyDigits(s);
+  if (d.length === 14) return formatCnpj(d);
+  if (d.length === 11 && !s.startsWith("+")) return `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9)}`;
+  return s;
+}

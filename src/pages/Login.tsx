@@ -58,7 +58,7 @@ export default function Login() {
         transition={{ duration: 0.8, delay: 0.12, ease: EASE }}
         className="glass w-full max-w-[400px] rounded-[30px] p-6 sm:p-7"
       >
-        <h1 className="font-display text-[30px] leading-none tracking-wide">Entrar no painel</h1>
+        <h1 className="font-display text-[30px] leading-none">Entrar no painel</h1>
         <p className="mt-2 text-[15px] text-muted-foreground">Reservas, contratos e agenda do espaço.</p>
 
         <div className="mt-7 space-y-4">

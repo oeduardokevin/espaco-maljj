@@ -13,6 +13,8 @@ import { brl, formatCpf, formatPhone, timeSlotLabel } from "@/lib/format";
 import { cpfValid, onlyDigits } from "@/lib/masks";
 import { cn } from "@/lib/utils";
 import type { Client, ReservationRow } from "@/lib/types";
+import { MoneyInput } from "@/components/form/MoneyInput";
+import { moneyInput, parseMoney } from "@/lib/masks";
 
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
@@ -55,7 +57,7 @@ export function ReservationForm({
       setNewClient(null);
       setKind(editing.kind); setDate(editing.event_date); setSlot(editing.time_slot);
       setGas(editing.addon_gas); setFlip(editing.addon_fliperama);
-      setCustom(false); setTotal(editing.total_value != null ? String(editing.total_value).replace(".", ",") : "");
+      setCustom(false); setTotal(moneyInput(editing.total_value));
       setDue(editing.remaining_due_date ?? ""); setNotes(editing.notes ?? ""); setMakeContract(false);
     } else {
       setClient(initialClient ?? null); setNewClient(null); setQ(""); setKind("diaria"); setDate(initialDate ?? ""); setSlot(null);
@@ -82,7 +84,7 @@ export function ReservationForm({
     return (clients ?? []).filter((c) => norm(c.name).includes(t) || (d.length >= 3 && ((c.cpf || "").includes(d) || (c.phone || "").includes(d)))).slice(0, 6);
   }, [q, clients]);
 
-  const finalTotal = custom ? Number(total.replace(/\./g, "").replace(",", ".")) || null : calc?.total_value ?? null;
+  const finalTotal = custom ? parseMoney(total) : calc?.total_value ?? null;
   const deposit = finalTotal != null && settings ? Math.round(finalTotal * settings.deposit_percent) / 100 : null;
 
   async function save() {
@@ -236,13 +238,10 @@ export function ReservationForm({
           {deposit != null && <p className="text-[13px] text-muted-foreground">Sinal ({settings?.deposit_percent}%): {brl(deposit)}</p>}
           <label className="flex items-center justify-between text-[14px]">
             <span>Valor combinado diferente da tabela</span>
-            <Switch checked={custom} onCheckedChange={(v) => { setCustom(v); if (v && !total && calc?.total_value) setTotal(String(calc.total_value).replace(".", ",")); }} />
+            <Switch checked={custom} onCheckedChange={(v) => { setCustom(v); if (v && !total && calc?.total_value) setTotal(moneyInput(calc.total_value)); }} />
           </label>
           {custom && (
-            <div className="relative">
-              <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 font-semibold text-muted-foreground">R$</span>
-              <input className="field pl-11 tabular" inputMode="decimal" value={total} onChange={(e) => setTotal(e.target.value.replace(/[^\d.,]/g, ""))} />
-            </div>
+            <MoneyInput value={total} onChange={setTotal} />
           )}
         </section>
 

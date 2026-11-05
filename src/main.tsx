@@ -1,6 +1,6 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
-import "@fontsource/italiana/400.css";
+import "@fontsource-variable/fraunces";
 import "@fontsource-variable/manrope";
 import "./index.css";
 import { ErrorBoundary } from "./components/ErrorBoundary";

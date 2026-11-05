@@ -33,7 +33,7 @@ export default function PublicHome() {
         className="mt-10 max-w-md"
       >
         <div className="hairline mx-auto mb-8 w-40" />
-        <p className="font-display text-[28px] leading-snug tracking-wide sm:text-[32px]">
+        <p className="font-display text-[28px] leading-snug sm:text-[32px]">
           Seu evento, do seu jeito.
         </p>
         <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
