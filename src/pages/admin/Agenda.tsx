@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   AlertTriangle, CalendarDays, CalendarRange, ChevronLeft, ChevronRight, Eye, FileSignature, Gift, List, Lock, MessageCircle,
@@ -10,7 +11,7 @@ import {
 } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { PageHeader } from "@/components/layout/PageHeader";
-import { StatCard } from "@/components/StatCard";
+import { KpiCard, Segmented } from "@/components/kit";
 import { useCalendarData, useReservationExtras, useSettings } from "@/data/queries";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -41,6 +42,20 @@ interface DayInfo {
 }
 
 /** Indexa reservas (inclusive o 2º dia de pacote), bloqueios e feriados por data. */
+/** Todos os dias que a reserva ocupa (1 dia, pacote de 2 dias ou várias diárias seguidas). */
+function daysOf(r: ReservationRow): string[] {
+  const out = [r.event_date];
+  if (!r.event_date_end) return out;
+  const d = new Date(r.event_date + "T12:00:00");
+  for (let i = 0; i < 31; i++) {
+    d.setDate(d.getDate() + 1);
+    const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    if (k > r.event_date_end) break;
+    out.push(k);
+  }
+  return out;
+}
+
 function buildIndex(reservations: ReservationRow[], blocks: Block[], holidays: Holiday[]) {
   const map = new Map<string, DayInfo>();
   const get = (d: string) => {
@@ -48,10 +63,7 @@ function buildIndex(reservations: ReservationRow[], blocks: Block[], holidays: H
     if (!v) { v = { date: d, reservations: [] }; map.set(d, v); }
     return v;
   };
-  for (const r of reservations) {
-    get(r.event_date).reservations.push(r);
-    if (r.event_date_end) get(r.event_date_end).reservations.push(r);
-  }
+  for (const r of reservations) for (const d of daysOf(r)) get(d).reservations.push(r);
   for (const b of blocks) get(b.date).block = b;
   for (const h of holidays) if (h.active) get(h.date).holiday = h;
   return map;
@@ -185,7 +197,7 @@ function DayPanel({ day, price, onOpen, onNew, onBlock }: {
       </div>
 
       {day.block && (
-        <div className="surface flex items-start gap-3 rounded-2xl p-4">
+        <div className="card flex items-start gap-3 p-4">
           <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-tint/[0.06]"><Lock className="h-4 w-4" /></div>
           <div className="min-w-0 flex-1">
             <p className="font-bold">Data bloqueada</p>
@@ -198,7 +210,7 @@ function DayPanel({ day, price, onOpen, onNew, onBlock }: {
       {list.map((r) => <ReservationCard key={r.id + day.date} r={r} onOpen={onOpen} />)}
 
       {!day.block && list.length === 0 && (
-        <div className="surface rounded-2xl p-5 text-center">
+        <div className="rounded-2xl border border-dashed border-gold/40 bg-gold/[0.04] p-5 text-center">
           <Sparkles className="mx-auto h-5 w-5 text-gold-soft" />
           <p className="mt-2 font-bold">Data livre</p>
           <p className="text-[13px] text-muted-foreground">Disponível para reserva.</p>
@@ -229,6 +241,11 @@ export default function Agenda() {
   const openNew = (date?: string) => { setNewDate(date ?? null); setFormOpen(true); };
   const [blockState, setBlockState] = useState<{ date: string | null; block: Block | null } | null>(null);
   const openBlock = (date?: string | null, block?: Block) => setBlockState({ date: date ?? null, block: block ?? null });
+  // Atalho do Início: /admin/agenda?bloquear=1 abre o bloqueio de datas.
+  const [params, setParams] = useSearchParams();
+  useEffect(() => {
+    if (params.get("bloquear")) { openBlock(todayISO()); const n = new URLSearchParams(params); n.delete("bloquear"); setParams(n, { replace: true }); }
+  }, [params]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const range = useMemo(() => {
     if (view === "semana") {
@@ -260,10 +277,7 @@ export default function Agenda() {
     const inMonth = (d: string) => d >= m0 && d <= m1;
     const res = (data?.reservations ?? []).filter((r) => inMonth(r.event_date));
     const busy = new Set<string>();
-    for (const r of data?.reservations ?? []) {
-      if (inMonth(r.event_date)) busy.add(r.event_date);
-      if (r.event_date_end && inMonth(r.event_date_end)) busy.add(r.event_date_end);
-    }
+    for (const r of data?.reservations ?? []) for (const d of daysOf(r)) if (inMonth(d)) busy.add(d);
     const blocks = (data?.blocks ?? []).filter((b) => inMonth(b.date));
     blocks.forEach((b) => busy.add(b.date));
     const total = eachDayOfInterval({ start: startOfMonth(cursor), end: endOfMonth(cursor) }).length;
@@ -301,65 +315,30 @@ export default function Agenda() {
     <>
       <PageHeader
         title="Agenda"
-        subtitle="Reservas, pacotes e dias de manutenção"
-        actions={
-          <div className="hidden gap-2 sm:flex">
-            <Button variant="outline" onClick={() => openBlock(selected >= today ? selected : today)}><Lock /> Bloquear datas</Button>
-            <Button onClick={() => openNew()}><Plus /> Nova reserva</Button>
-          </div>
-        }
+        icon={CalendarDays}
+        subtitle="Reservas, pacotes e dias de manutenção — toque num dia para ver os detalhes"
+        actions={<Button variant="outline" onClick={() => openBlock(selected >= today ? selected : today)}><Lock /> Bloquear datas</Button>}
       />
 
-      {/* Resumo do mês — celular: faixa compacta */}
-      <div className="glass mb-4 grid grid-cols-4 divide-x divide-border/60 rounded-[22px] py-3 sm:hidden">
-        {[
-          { v: monthStats.count, l: "reservas" },
-          { v: monthStats.free, l: "livres" },
-          { v: monthStats.blocks, l: "manutenção" },
-          { v: monthStats.conflicts, l: "conflitos", alert: monthStats.conflicts > 0 },
-        ].map((x) => (
-          <div key={x.l} className="px-1 text-center">
-            <p className={cn("tabular text-xl font-bold leading-none", x.alert && "text-destructive")}>{isLoading ? "…" : x.v}</p>
-            <p className="mt-1 text-[11px] font-semibold text-muted-foreground">{x.l}</p>
-          </div>
-        ))}
-      </div>
-
-      {/* Resumo do mês — computador */}
-      <div className="mb-4 hidden grid-cols-2 gap-3 sm:grid lg:grid-cols-4">
-        <StatCard glass label="Reservas no mês" value={isLoading ? "…" : monthStats.count} icon={CalendarRange} />
-        <StatCard glass label="Datas livres" value={isLoading ? "…" : monthStats.free} icon={Sparkles} />
-        <StatCard label="Manutenção" value={isLoading ? "…" : monthStats.blocks} icon={Wrench} />
-        <StatCard
-          label="Conflitos a resolver"
-          value={isLoading ? "…" : monthStats.conflicts}
-          icon={AlertTriangle}
-          className={monthStats.conflicts > 0 ? "border-destructive/40" : undefined}
-        />
+      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <KpiCard icon={CalendarRange} tone="gold" label="Reservas no mês" value={monthStats.count} onClick={() => { setView("lista"); setFilter("todos"); }} loading={isLoading} />
+        <KpiCard icon={Sparkles} tone="success" label="Datas livres" value={monthStats.free} hint="no mês" onClick={() => setView("mes")} loading={isLoading} />
+        <KpiCard icon={Wrench} tone="muted" label="Manutenção" value={monthStats.blocks} hint="dias bloqueados" onClick={() => openBlock(selected >= today ? selected : today)} loading={isLoading} />
+        <KpiCard icon={AlertTriangle} tone={monthStats.conflicts > 0 ? "danger" : "muted"} label="Conflitos" value={monthStats.conflicts} hint={monthStats.conflicts ? "toque para ver" : "nenhum"} onClick={() => { setView("lista"); setFilter("conflito"); }} active={filter === "conflito"} loading={isLoading} />
       </div>
 
       {/* Barra de controles */}
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <div className="glass flex rounded-full p-1">
-          {([
+        <Segmented<View>
+          layoutId="agenda-view"
+          value={view}
+          onChange={setView}
+          options={[
             { id: "mes", label: "Mês", icon: CalendarDays },
             { id: "semana", label: "Semana", icon: CalendarRange },
             { id: "lista", label: "Lista", icon: List },
-          ] as const).map(({ id, label, icon: Icon }) => (
-            <button
-              key={id}
-              onClick={() => setView(id)}
-              className={cn(
-                "relative flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold transition-colors",
-                view === id ? "text-ink" : "text-foreground/70 hover:text-foreground",
-              )}
-            >
-              {view === id && <motion.span layoutId="agenda-view" className="glass-gold absolute inset-0 rounded-full" transition={{ type: "spring", stiffness: 500, damping: 38 }} />}
-              <Icon className="relative h-4 w-4" />
-              <span className="relative">{label}</span>
-            </button>
-          ))}
-        </div>
+          ]}
+        />
 
         <Select value={filter} onValueChange={(v) => setFilter(v as PayFilter)}>
           <SelectTrigger className="w-auto min-w-[210px]" aria-label="Filtrar reservas">
@@ -377,12 +356,11 @@ export default function Agenda() {
         <button onClick={goToday} className="h-11 rounded-full px-4 text-[14px] font-semibold text-gold-soft hover:bg-tint/[0.05]">
           Hoje
         </button>
-        <Button onClick={() => openNew()} size="icon" className="ml-auto sm:hidden" aria-label="Nova reserva"><Plus /></Button>
       </div>
 
       <div className="flex flex-col gap-4 lg:flex-row">
         {/* Calendário / lista */}
-        <div className="glass min-w-0 flex-1 rounded-[26px] p-3 sm:p-5">
+        <div className="card min-w-0 flex-1 p-3 sm:p-5">
           <div className="mb-3 flex items-center justify-between">
             <button onClick={() => go(-1)} className="grid h-10 w-10 place-items-center rounded-full hover:bg-tint/[0.06]" aria-label="Anterior">
               <ChevronLeft className="h-5 w-5" />
@@ -477,7 +455,7 @@ export default function Agenda() {
                         <span
                           className={cn(
                             "grid h-6 w-6 place-items-center rounded-full text-[12px] font-semibold tabular sm:h-7 sm:w-7 sm:text-[13px]",
-                            isToday && "glass-gold",
+                            isToday && "bg-espresso text-gold-bright dark:bg-gold dark:text-ink",
                             !isToday && isSel && "ring-1 ring-gold/60",
                             !isToday && info?.holiday && "text-gold-soft",
                           )}
@@ -527,7 +505,7 @@ export default function Agenda() {
         {/* Painel do dia */}
         {view !== "lista" && (
           <aside className="w-full shrink-0 lg:w-[340px]">
-            <div className="glass rounded-[26px] p-4 sm:p-5 lg:sticky lg:top-6">
+            <div className="card p-4 sm:p-5 lg:sticky lg:top-[84px]">
               <AnimatePresence mode="wait" initial={false}>
                 <motion.div
                   key={selected}

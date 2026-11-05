@@ -9,7 +9,7 @@ import { MoneyInput } from "@/components/form/MoneyInput";
 import { Button } from "@/components/ui/button";
 import { ActionCard, DataRow, MapSheet } from "./PublicUI";
 import { CashPanel, PixPanel } from "./PayPanels";
-import { brl, dateBR, firstWord, timeSlotLabel } from "@/lib/format";
+import { brl, dateBR, firstWord, periodLong, timeSlotLabel } from "@/lib/format";
 import { moneyInput, parseMoney } from "@/lib/masks";
 import { todayISO } from "@/lib/dates";
 import { VENUE, whatsappLink } from "@/lib/venue";
@@ -178,7 +178,7 @@ export function ClientArea({
         >
           <div className="divide-y divide-border/60">
             {([
-              ["Data", r.kind === "diaria" ? dateLongText : `${dateBR(r.event_date)} e ${dateBR(r.event_date_end ?? r.event_date)}`],
+              [r.event_date_end && r.kind === "diaria" ? "Datas" : "Data", r.kind === "diaria" ? (r.event_date_end ? periodLong(r.event_date, r.event_date_end) : dateLongText) : `${dateBR(r.event_date)} e ${dateBR(r.event_date_end ?? r.event_date)}`],
               ["Horário", slotText],
               ["Convidados", `até ${c.capacity ?? 100} pessoas`],
               ...(r.addon_gas || r.addon_fliperama ? [["Adicionais", [r.addon_gas && "Gás do fogão", r.addon_fliperama && "Fliperama"].filter(Boolean).join(" e ")]] : []),

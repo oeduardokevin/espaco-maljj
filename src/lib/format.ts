@@ -117,3 +117,32 @@ export function monthLabel(ym: string) {
   const s = new Date(y, m - 1, 15).toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
+
+/** Quantas diárias a reserva ocupa (1 = só um dia). */
+export function spanDays(start: string, end?: string | null): number {
+  if (!end) return 1;
+  return Math.round((new Date(end + "T12:00:00").getTime() - new Date(start + "T12:00:00").getTime()) / 86400000) + 1;
+}
+
+/** "12/06/2027" ou "12 a 14/06/2027" ou "30/06 a 01/07/2027". */
+export function periodShort(start: string, end?: string | null): string {
+  if (!end) return dateBR(start);
+  const sameMonth = start.slice(0, 7) === end.slice(0, 7);
+  const sameYear = start.slice(0, 4) === end.slice(0, 4);
+  const a = sameMonth ? start.slice(8) : sameYear ? dateBR(start, { day: "2-digit", month: "2-digit" }) : dateBR(start);
+  return `${a} ${spanDays(start, end) === 2 ? "e" : "a"} ${dateBR(end)}`;
+}
+
+/** "Sábado, 12 de junho de 2027" ou "Sábado e domingo, 12 e 13 de junho de 2027 · 2 diárias". */
+export function periodLong(start: string, end?: string | null): string {
+  if (!end) return dateLong(start);
+  const n = spanDays(start, end);
+  const f = (iso: string, o: Intl.DateTimeFormatOptions) => new Date(iso + "T12:00:00").toLocaleDateString("pt-BR", o);
+  const wd = `${f(start, { weekday: "long" })} ${n === 2 ? "e" : "a"} ${f(end, { weekday: "long" })}`;
+  const sameMonth = start.slice(0, 7) === end.slice(0, 7);
+  const dates = sameMonth
+    ? `${Number(start.slice(8))} ${n === 2 ? "e" : "a"} ${f(end, { day: "numeric", month: "long", year: "numeric" })}`
+    : `${f(start, { day: "numeric", month: "long" })} ${n === 2 ? "e" : "a"} ${f(end, { day: "numeric", month: "long", year: "numeric" })}`;
+  const s = `${wd}, ${dates}`;
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}

@@ -46,10 +46,13 @@ export interface ReservationInput {
   deposit_percent: number;
   remaining_due_date: string | null;
   notes: string | null;
+  /** Diárias seguidas (1 = só o dia escolhido). Pacotes de Natal/Ano Novo sempre ocupam 2 dias. */
+  days?: number;
 }
 
-export async function saveReservation(r: ReservationInput): Promise<string> {
-  const event_date_end = r.kind === "diaria" ? null : addDays(r.event_date, 1);
+export async function saveReservation(input: ReservationInput): Promise<string> {
+  const { days = 1, ...r } = input;
+  const event_date_end = r.kind === "diaria" ? (days > 1 ? addDays(r.event_date, days - 1) : null) : addDays(r.event_date, 1);
   const row = { ...r, event_date_end };
   if (r.id) {
     const { id, ...rest } = row;
@@ -108,10 +111,11 @@ export async function receiptUrl(path: string): Promise<string | null> {
   return data?.signedUrl ?? null;
 }
 
-export async function priceFor(date: string, kind: string, gas: boolean, flip: boolean) {
-  const { data, error } = await supabase.rpc("calc_price", { p_date: date, p_kind: kind, p_gas: gas, p_fliperama: flip });
+export async function priceFor(date: string, kind: string, gas: boolean, flip: boolean, days = 1) {
+  const end = kind === "diaria" && days > 1 ? addDays(date, days - 1) : null;
+  const { data, error } = await supabase.rpc("calc_price_range", { p_start: date, p_end: end, p_kind: kind, p_gas: gas, p_fliperama: flip });
   if (error) throw error;
-  const row = (Array.isArray(data) ? data[0] : data) as { base_value: number | null; addons_value: number; total_value: number | null };
+  const row = (Array.isArray(data) ? data[0] : data) as { base_value: number | null; addons_value: number; total_value: number | null; days: number };
   return row;
 }
 

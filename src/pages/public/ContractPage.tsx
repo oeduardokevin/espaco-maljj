@@ -15,7 +15,7 @@ import { SignaturePad, type SignaturePadHandle } from "@/components/SignaturePad
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { downloadContractPdf } from "@/lib/contractPdf";
-import { brl, dateBR, timeSlotLabel } from "@/lib/format";
+import { brl, dateBR, periodShort, timeSlotLabel } from "@/lib/format";
 import { VENUE, whatsappLink } from "@/lib/venue";
 import { venueRules } from "@/lib/venueContent";
 import { rise, springBouncy, springSnappy, springSoft, stepVariants, tap } from "@/lib/motionPresets";
@@ -236,7 +236,7 @@ export default function ContractPage() {
   }
 
   const number = String(c.number).padStart(4, "0");
-  const dateText = r.kind === "diaria" ? dateBR(r.event_date) : `${dateBR(r.event_date)} e ${dateBR(r.event_date_end ?? r.event_date)}`;
+  const dateText = r.kind === "diaria" ? periodShort(r.event_date, r.event_date_end) : `${dateBR(r.event_date)} e ${dateBR(r.event_date_end ?? r.event_date)}`;
   const slotText = r.kind === "diaria" ? timeSlotLabel(r.time_slot) : r.kind === "natal" ? "Pacote de Natal" : "Pacote de Ano Novo";
   const holdNote = countdown && !countdown.expired && (
     <motion.div variants={rise} className="mb-4 flex items-center gap-3 rounded-[22px] border border-warning/30 bg-warning/[0.07] px-4 py-3">

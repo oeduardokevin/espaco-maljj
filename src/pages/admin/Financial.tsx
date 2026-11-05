@@ -1,11 +1,11 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
-  AlertTriangle, ArrowDownLeft, ArrowUpRight, ChevronDown, ChevronLeft, ChevronRight, MessageCircle, Plus, Scale, Sparkles, Wallet,
+  AlertTriangle, ArrowDownLeft, ArrowUpRight, ChevronDown, ChevronLeft, ChevronRight, Clock, Hourglass, MessageCircle, PieChart, Plus, Receipt, Scale, Sparkles, Wallet,
 } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
-import { StatCard } from "@/components/StatCard";
+import { KpiCard, Segmented, ToneIcon } from "@/components/kit";
 import { EmptyState } from "@/components/EmptyState";
 import { Button } from "@/components/ui/button";
 import { ReservationSheet } from "@/components/reservations/ReservationSheet";
@@ -30,24 +30,6 @@ type Item =
 const ITEM = { h: { opacity: 0, y: 8 }, s: { opacity: 1, y: 0, transition: { duration: 0.3 } } };
 const sum = (xs: { amount: number }[]) => xs.reduce((t, x) => t + Number(x.amount), 0);
 
-function Segmented<T extends string>({ id, value, onChange, items }: { id: string; value: T; onChange: (v: T) => void; items: { id: T; label: string; count?: number }[] }) {
-  return (
-    <div className="no-scrollbar -mx-4 overflow-x-auto px-4">
-      <div className="glass inline-flex rounded-full p-1">
-        {items.map((t) => (
-          <button key={t.id} onClick={() => onChange(t.id)}
-            className={cn("relative flex h-10 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-[14px] font-semibold transition-colors sm:px-4",
-              value === t.id ? "text-ink" : "text-foreground/70 hover:text-foreground")}>
-            {value === t.id && <motion.span layoutId={id} className="glass-gold absolute inset-0 rounded-full" transition={{ type: "spring", stiffness: 500, damping: 38 }} />}
-            <span className="relative">{t.label}</span>
-            {t.count != null && t.count > 0 && <span className="relative tabular text-[12px] opacity-70">{t.count}</span>}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 function chargeText(x: Receivable, s: Settings | undefined) {
   const name = firstWord(x.r.client_name);
   const ev = dateBR(x.r.event_date, { day: "2-digit", month: "2-digit" });
@@ -59,13 +41,18 @@ function chargeText(x: Receivable, s: Settings | undefined) {
 
 export default function Financial() {
   const [ym, setYm] = useState(thisMonth());
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const [tab, setTab] = useState<Tab>(() => (["lancamentos", "receber", "categorias"].includes(params.get("aba") ?? "") ? params.get("aba") as Tab : "lancamentos"));
   const [filter, setFilter] = useState<Filter>("tudo");
   const [edit, setEdit] = useState<EntryEdit | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const [openRes, setOpenRes] = useState<string | null>(null);
   const [showUnknown, setShowUnknown] = useState(false);
+
+  // Atalho do Início: ?novo=despesa abre o lançamento direto.
+  useEffect(() => {
+    if (params.get("novo") === "despesa") { setEdit({ mode: "novo", kind: "despesa" }); const n = new URLSearchParams(params); n.delete("novo"); setParams(n, { replace: true }); }
+  }, [params]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const { data: fin, isLoading } = useFinanceMonth(ym);
   const { data: lastYear } = useFinanceMonth(shiftMonth(ym, -12));
@@ -118,6 +105,8 @@ export default function Financial() {
     <>
       <PageHeader
         title="Financeiro"
+        icon={Wallet}
+        tone="success"
         subtitle="Entradas, despesas, saldo e o que falta receber"
         actions={
           <>
@@ -128,27 +117,33 @@ export default function Financial() {
       />
 
       <div className="mb-4 flex items-center gap-2">
-        <button onClick={() => setYm(shiftMonth(ym, -1))} className="glass grid h-10 w-10 place-items-center rounded-full" aria-label="Mês anterior"><ChevronLeft className="h-5 w-5" /></button>
-        <p className="min-w-[170px] text-center text-[17px] font-bold ">{monthLabel(ym)}</p>
-        <button onClick={() => setYm(shiftMonth(ym, 1))} className="glass grid h-10 w-10 place-items-center rounded-full" aria-label="Próximo mês"><ChevronRight className="h-5 w-5" /></button>
+        <div className="inline-flex items-center gap-1 rounded-full border border-border bg-surface p-1 shadow-card">
+          <button onClick={() => setYm(shiftMonth(ym, -1))} className="grid h-9 w-9 place-items-center rounded-full hover:bg-tint/[0.06]" aria-label="Mês anterior"><ChevronLeft className="h-5 w-5" /></button>
+          <p className="min-w-[160px] text-center text-[15.5px] font-bold">{monthLabel(ym)}</p>
+          <button onClick={() => setYm(shiftMonth(ym, 1))} className="grid h-9 w-9 place-items-center rounded-full hover:bg-tint/[0.06]" aria-label="Próximo mês"><ChevronRight className="h-5 w-5" /></button>
+        </div>
         {ym !== thisMonth() && <button onClick={() => setYm(thisMonth())} className="ml-1 text-[13.5px] font-semibold text-gold-soft">Hoje</button>}
       </div>
 
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard glass label="Entradas" icon={ArrowDownLeft} value={totals ? brl(totals.income) : <span className="skeleton inline-block h-7 w-24" />}
-          hint={diff != null ? <span className={diff >= 0 ? "text-success" : "text-destructive"}>{diff >= 0 ? "▲" : "▼"} {Math.abs(Math.round(diff * 100))}% vs. {Number(ym.slice(0, 4)) - 1}</span> : "sinais, pagamentos e outras"} />
-        <StatCard glass label="Despesas" icon={ArrowUpRight} value={totals ? brl(totals.out) : <span className="skeleton inline-block h-7 w-24" />}
-          hint={totals && totals.toPay > 0 ? <span className="text-warning">+ {brl(totals.toPay)} a pagar</span> : "pagas no mês"} />
-        <StatCard label="Saldo do mês" icon={Scale} value={totals ? <span className={totals.balance < 0 ? "text-destructive" : ""}>{brl(totals.balance)}</span> : <span className="skeleton inline-block h-7 w-24" />} />
-        <StatCard label="A receber" icon={Wallet} value={brl(toReceive)}
-          hint={late.length ? <span className="font-semibold text-destructive">{late.length} {late.length === 1 ? "atrasado" : "atrasados"}</span> : "de todas as reservas"} />
+        <KpiCard icon={ArrowDownLeft} tone="success" label="Entradas" value={totals ? brl(totals.income) : "…"} loading={!totals}
+          hint={diff != null ? <span className={diff >= 0 ? "text-success" : "text-destructive"}>{diff >= 0 ? "▲" : "▼"} {Math.abs(Math.round(diff * 100))}% vs. {Number(ym.slice(0, 4)) - 1}</span> : "sinais, pagamentos e outras"}
+          onClick={() => { setTab("lancamentos"); setFilter("entradas"); }} active={tab === "lancamentos" && filter === "entradas"} />
+        <KpiCard icon={ArrowUpRight} tone="danger" label="Despesas" value={totals ? brl(totals.out) : "…"} loading={!totals}
+          hint={totals && totals.toPay > 0 ? <span className="text-warning">+ {brl(totals.toPay)} a pagar</span> : "pagas no mês"}
+          onClick={() => { setTab("lancamentos"); setFilter("despesas"); }} active={tab === "lancamentos" && filter === "despesas"} />
+        <KpiCard icon={Scale} tone={totals && totals.balance < 0 ? "danger" : "gold"} label="Saldo do mês" value={totals ? <span className={totals.balance < 0 ? "text-destructive" : ""}>{brl(totals.balance)}</span> : "…"} loading={!totals} hint="entradas − despesas pagas"
+          onClick={() => setTab("categorias")} active={tab === "categorias"} />
+        <KpiCard icon={Hourglass} tone="warning" label="A receber" value={brl(toReceive)}
+          hint={late.length ? <span className="font-semibold text-destructive">{late.length} {late.length === 1 ? "atrasado" : "atrasados"}</span> : "de todas as reservas"}
+          onClick={() => setTab("receber")} active={tab === "receber"} />
       </div>
 
       <div className="mb-4">
-        <Segmented<Tab> id="fin-tab" value={tab} onChange={setTab} items={[
-          { id: "lancamentos", label: "Lançamentos", count: fin ? fin.payments.length + fin.incomes.length + fin.expenses.length : undefined },
-          { id: "receber", label: "A receber", count: rec.list.length },
-          { id: "categorias", label: "Despesas por categoria" },
+        <Segmented<Tab> layoutId="fin-tab" value={tab} onChange={setTab} options={[
+          { id: "lancamentos", label: "Lançamentos", icon: Receipt, count: fin ? fin.payments.length + fin.incomes.length + fin.expenses.length : undefined },
+          { id: "receber", label: "A receber", icon: Clock, count: rec.list.length || undefined },
+          { id: "categorias", label: "Por categoria", icon: PieChart },
         ]} />
       </div>
 
@@ -156,7 +151,7 @@ export default function Financial() {
         <>
           <div className="mb-3 flex flex-wrap gap-2">
             {(["tudo", "entradas", "despesas"] as Filter[]).map((f) => (
-              <button key={f} onClick={() => setFilter(f)} className={cn("h-9 rounded-full border px-4 text-[13.5px] font-semibold capitalize", filter === f ? "pill-active text-gold-soft" : "border-border text-foreground/70")}>{f}</button>
+              <button key={f} onClick={() => setFilter(f)} className={cn("h-9 rounded-full border px-4 text-[13.5px] font-semibold capitalize transition-colors", filter === f ? (f === "despesas" ? "border-destructive/40 bg-destructive/10 text-destructive" : f === "entradas" ? "border-success/40 bg-success/10 text-success" : "border-espresso bg-espresso text-espresso-fg dark:border-gold dark:bg-gold dark:text-ink") : "border-border bg-surface text-foreground/70 hover:border-gold/45")}>{f}</button>
             ))}
           </div>
           {isLoading && <div className="space-y-2">{Array.from({ length: 5 }).map((_, i) => <div key={i} className="skeleton h-[64px]" />)}</div>}
@@ -165,7 +160,7 @@ export default function Financial() {
               text="Pagamentos de reserva entram sozinhos. Lance despesas pelo botão “Lançar” ou envie notas e extratos em “Importar com IA”."
               action={<Button variant="outline" onClick={() => setImportOpen(true)}><Sparkles /> Importar com IA</Button>} />
           )}
-          <div className="space-y-2">
+          <div className={cn(items.length > 0 && "card divide-y divide-border overflow-hidden")}>
             {items.map((x, i) => {
               const out = x.t === "despesa";
               const title = x.t === "pagamento" ? `${PAY_KIND_LABEL[x.p.kind] ?? "Pagamento"} · ${x.p.reservation?.client?.name ?? "Reserva"}` : x.t === "entrada" ? x.i.description : x.e.description;
@@ -178,10 +173,8 @@ export default function Financial() {
               return (
                 <motion.button key={`${x.t}-${x.id}`} initial="h" animate="s" variants={capVariants(ITEM, i)}
                   onClick={() => x.t === "pagamento" ? setOpenRes(x.p.reservation_id) : x.t === "entrada" ? setEdit({ mode: "editar", kind: "entrada", item: x.i }) : setEdit({ mode: "editar", kind: "despesa", item: x.e })}
-                  className="surface flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-left transition-colors hover:border-gold/40">
-                  <span className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-xl", out ? "bg-destructive/10 text-destructive" : "bg-success/12 text-success")}>
-                    {out ? <ArrowUpRight className="h-[18px] w-[18px]" /> : <ArrowDownLeft className="h-[18px] w-[18px]" />}
-                  </span>
+                  className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-gold/[0.04]">
+                  <ToneIcon icon={out ? ArrowUpRight : ArrowDownLeft} tone={out ? "danger" : "success"} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-semibold">{title}</span>
                     <span className="flex items-center gap-1.5 truncate text-[13px] text-muted-foreground">
@@ -215,7 +208,7 @@ export default function Financial() {
                   {list.map((x) => {
                     const wa = waLink(x.r.client_phone, chargeText(x, settings));
                     return (
-                      <div key={x.r.id} className={cn("surface flex items-center gap-3 rounded-2xl px-4 py-3", g === "atrasado" && "border-destructive/30")}>
+                      <div key={x.r.id} className={cn("card card-hover flex items-center gap-3 px-4 py-3", g === "atrasado" && "border-destructive/35 bg-destructive/[0.03]")}>
                         <button onClick={() => setOpenRes(x.r.id)} className="min-w-0 flex-1 text-left">
                           <p className="truncate font-semibold">{x.r.client_name}</p>
                           <p className="text-[13px] text-muted-foreground">
@@ -231,8 +224,8 @@ export default function Financial() {
                         </span>
                         {wa && (
                           <a href={wa} target="_blank" rel="noreferrer" aria-label="Cobrar no WhatsApp"
-                            className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-success/12 text-success hover:bg-success/20">
-                            <MessageCircle className="h-[18px] w-[18px]" />
+                            className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-success px-3.5 text-[13px] font-semibold text-white hover:brightness-110">
+                            <MessageCircle className="h-4 w-4" /> <span className="hidden sm:inline">Cobrar</span>
                           </a>
                         )}
                       </div>
@@ -272,7 +265,7 @@ export default function Financial() {
         byCategory.rows.length === 0 ? (
           <EmptyState icon={ArrowUpRight} title="Sem despesas neste mês" text="Lance as despesas para ver para onde vai o dinheiro." />
         ) : (
-          <div className="surface space-y-4 rounded-[24px] p-5">
+          <div className="card space-y-4 p-5">
             {byCategory.rows.map((c, i) => (
               <div key={c.id}>
                 <div className="mb-1.5 flex items-baseline justify-between gap-3 text-[14.5px]">

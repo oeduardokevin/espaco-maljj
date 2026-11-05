@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Loader2, KeyRound, UserRound, Palette, Sun, Moon, CalendarCog, Banknote, FileText, BellRing, CalendarSync, DatabaseBackup, Compass, PlayCircle, MonitorSmartphone } from "lucide-react";
+import { Loader2, KeyRound, UserRound, Palette, Sun, Moon, CalendarCog, Banknote, FileText, BellRing, CalendarSync, DatabaseBackup, Compass, PlayCircle, MonitorSmartphone, ChevronLeft, ChevronRight, Settings as SettingsIcon } from "lucide-react";
+import { ToneIcon } from "@/components/kit";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -20,22 +21,23 @@ import { NotificationSettings } from "@/components/settings/NotificationSettings
 import { openTour } from "@/components/onboarding/tour";
 
 const TABS = [
-  { id: "conta", label: "Conta", icon: UserRound },
-  { id: "valores", label: "Valores", icon: Banknote },
-  { id: "feriados", label: "Feriados", icon: CalendarCog },
-  { id: "contrato", label: "Contrato", icon: FileText },
-  { id: "google", label: "Google Agenda", icon: CalendarSync },
-  { id: "backup", label: "Backup", icon: DatabaseBackup },
-  { id: "avisos", label: "Notificações", icon: BellRing },
-  { id: "aparencia", label: "Aparência", icon: Palette },
+  { id: "conta", label: "Minha conta", icon: UserRound, group: "Conta", hint: "Nome, senha e apresentação" },
+  { id: "aparencia", label: "Aparência", icon: Palette, group: "Conta", hint: "Tema claro ou escuro" },
+  { id: "valores", label: "Valores e Pix", icon: Banknote, group: "Espaço", hint: "Diárias, adicionais, sinal e chave Pix" },
+  { id: "feriados", label: "Feriados", icon: CalendarCog, group: "Espaço", hint: "Cobrados como fim de semana" },
+  { id: "contrato", label: "Modelo de contrato", icon: FileText, group: "Espaço", hint: "Texto e campos automáticos" },
+  { id: "google", label: "Google Agenda", icon: CalendarSync, group: "Integrações", hint: "Reservas no celular" },
+  { id: "backup", label: "Backup", icon: DatabaseBackup, group: "Integrações", hint: "Cópia semanal no Drive" },
+  { id: "avisos", label: "Notificações", icon: BellRing, group: "Avisos", hint: "Celular, computador e testes" },
 ] as const;
+const GROUPS = ["Conta", "Espaço", "Integrações", "Avisos"] as const;
 type TabId = (typeof TABS)[number]["id"];
 
 
 
 function Section({ icon: Icon, title, children }: { icon: typeof UserRound; title: string; children: React.ReactNode }) {
   return (
-    <section className="glass rounded-[26px] p-5 sm:p-6">
+    <section className="card p-5 sm:p-6">
       <div className="mb-5 flex items-center gap-3">
         <div className="grid h-10 w-10 place-items-center rounded-xl bg-gold/10 text-gold-soft">
           <Icon className="h-[18px] w-[18px]" strokeWidth={1.7} />
@@ -51,8 +53,10 @@ export default function Settings() {
   const { profile, refreshProfile } = useAuth();
   const { theme, setTheme } = useTheme();
   const [params, setParams] = useSearchParams();
-  const tab = (TABS.some((t) => t.id === params.get("aba")) ? params.get("aba") : params.get("google") ? "google" : "conta") as TabId;
-  const setTab = (id: TabId) => setParams(id === "conta" ? {} : { aba: id }, { replace: true });
+  const explicit = TABS.some((t) => t.id === params.get("aba")) ? (params.get("aba") as TabId) : params.get("google") ? "google" : null;
+  const tab = (explicit ?? "conta") as TabId;
+  const setTab = (id: TabId) => setParams({ aba: id }, { replace: false });
+  const current = TABS.find((t) => t.id === tab)!;
   const [name, setName] = useState(profile?.full_name || "");
   const [saving, setSaving] = useState(false);
 
@@ -72,29 +76,68 @@ export default function Settings() {
 
   return (
     <>
-      <PageHeader title="Configurações" subtitle="Sua conta e as regras do espaço" />
+      <PageHeader title="Configurações" icon={SettingsIcon} tone="espresso" subtitle="Tudo o que define como o Espaço Maljj funciona, organizado por assunto" />
 
-      <div className="no-scrollbar -mx-4 mb-5 overflow-x-auto px-4">
-        <div className="glass inline-flex rounded-full p-1">
-          {TABS.map(({ id, label, icon: Icon }) => (
-            <button
-              key={id}
-              onClick={() => setTab(id)}
-              className={cn(
-                "relative flex h-10 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[14px] font-semibold transition-colors sm:px-4",
-                tab === id ? "text-ink" : "text-foreground/70 hover:text-foreground",
-              )}
-            >
-              {tab === id && (
-                <motion.span layoutId="settings-tab" className="glass-gold absolute inset-0 rounded-full" transition={{ type: "spring", stiffness: 500, damping: 38 }} />
-              )}
-              <Icon className="relative hidden h-4 w-4 sm:block" />
-              <span className="relative">{label}</span>
-            </button>
+      {/* Celular: lista de assuntos (quando nenhum foi escolhido) */}
+      {!explicit && (
+        <div className="space-y-5 lg:hidden">
+          {GROUPS.map((g) => (
+            <div key={g}>
+              <p className="mb-2 px-1 text-[11.5px] font-bold uppercase tracking-[0.14em] text-muted-foreground">{g}</p>
+              <div className="card divide-y divide-border overflow-hidden">
+                {TABS.filter((t) => t.group === g).map((t) => (
+                  <button key={t.id} onClick={() => setTab(t.id)} className="flex w-full items-center gap-3 px-4 py-3.5 text-left transition-colors hover:bg-gold/[0.04]">
+                    <ToneIcon icon={t.icon} tone="gold" size="sm" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[15px] font-semibold">{t.label}</span>
+                      <span className="block truncate text-[12.5px] text-muted-foreground">{t.hint}</span>
+                    </span>
+                    <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                  </button>
+                ))}
+              </div>
+            </div>
           ))}
         </div>
-      </div>
+      )}
 
+      <div className={cn("gap-6 lg:grid lg:grid-cols-[250px_minmax(0,1fr)]", !explicit && "hidden lg:grid")}>
+        {/* Computador: menu de assuntos fixo ao lado */}
+        <nav className="hidden lg:block">
+          <div className="sticky top-[84px] space-y-5">
+            {GROUPS.map((g) => (
+              <div key={g}>
+                <p className="mb-1.5 px-3 text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">{g}</p>
+                <div className="space-y-0.5">
+                  {TABS.filter((t) => t.group === g).map(({ id, label, icon: Icon }) => (
+                    <button
+                      key={id}
+                      onClick={() => setTab(id)}
+                      className={cn("relative flex h-10 w-full items-center gap-2.5 rounded-xl px-3 text-left text-[14px] font-semibold transition-colors", tab === id ? "text-foreground" : "text-foreground/65 hover:bg-tint/[0.04] hover:text-foreground")}
+                    >
+                      {tab === id && <motion.span layoutId="settings-nav" className="absolute inset-0 rounded-xl border border-border bg-surface shadow-card" transition={{ type: "spring", stiffness: 500, damping: 40 }} />}
+                      <Icon className={cn("relative h-[17px] w-[17px]", tab === id ? "text-gold-soft" : "")} strokeWidth={1.8} />
+                      <span className="relative">{label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        </nav>
+
+        <div className="min-w-0">
+          {/* Celular: voltar para a lista */}
+          <button onClick={() => setParams({}, { replace: false })} className="mb-3 inline-flex items-center gap-1 rounded-full px-1 py-1 text-[14px] font-semibold text-gold-soft lg:hidden">
+            <ChevronLeft className="h-4 w-4" /> Configurações
+          </button>
+          <div className="mb-4 flex items-center gap-3">
+            <ToneIcon icon={current.icon} tone="gold" />
+            <div>
+              <h2 className="text-[20px] font-bold leading-tight tracking-tight">{current.label}</h2>
+              <p className="text-[13px] text-muted-foreground">{current.hint}</p>
+            </div>
+          </div>
       {tab === "valores" && <div className="space-y-3"><PricesSettings /><ReceiptAiSettings /></div>}
       {tab === "feriados" && <HolidaysSettings />}
       {tab === "contrato" && <ContractTemplateSettings />}
@@ -173,6 +216,8 @@ export default function Settings() {
       )}
 
 
+        </div>
+      </div>
     </>
   );
 }

@@ -9,7 +9,7 @@ import { fetchClientReservations, useContracts } from "@/data/queries";
 import { capVariants } from "@/lib/listMotion";
 import { cn } from "@/lib/utils";
 import {
-  KIND_LABEL, LEAD_LABEL, PAYMENT_SHORT, PAYMENT_TONE, SOURCE_LABEL, brl, formatCpf, formatPhone, timeSlotLabel, waLink, firstWord, initials,
+  KIND_LABEL, LEAD_LABEL, PAYMENT_SHORT, PAYMENT_TONE, SOURCE_LABEL, brl, periodShort, spanDays, formatCpf, formatPhone, timeSlotLabel, waLink, firstWord, initials,
 } from "@/lib/format";
 import type { Client } from "@/lib/types";
 
@@ -78,42 +78,42 @@ export function ClientDetail({
 
   return (
     <Dialog open={!!client} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-2xl">
+      <DialogContent className="sm:max-w-2xl" hideGrab>
         {client && (
           <>
             {/* Cabeçalho */}
-            <div className="flex items-center gap-4">
-              <div className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-gold/25 to-gold/10 text-lg font-bold text-gold-soft ring-1 ring-gold/30">
-                {initials(client.name)}
+            <div className="hero-espresso -mx-6 -mt-6 px-6 pb-5 pt-7 sm:-mx-7 sm:-mt-7 sm:rounded-t-2xl sm:px-7">
+              <div className="flex items-center gap-4 pr-6">
+                <div className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-gold/20 text-lg font-bold text-gold-bright ring-1 ring-gold/35">
+                  {initials(client.name)}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <DialogTitle className="truncate text-[22px] font-bold text-espresso-fg">{client.name}</DialogTitle>
+                  <DialogDescription className="mt-0.5 text-espresso-muted">
+                    Cliente desde {since}
+                    {client.lead_source && ` · veio por ${LEAD_LABEL[client.lead_source]}`}
+                  </DialogDescription>
+                </div>
               </div>
-              <div className="min-w-0 flex-1">
-                <DialogTitle className="truncate">{client.name}</DialogTitle>
-                <DialogDescription className="mt-0.5">
-                  Cliente desde {since}
-                  {client.lead_source && ` · veio por ${LEAD_LABEL[client.lead_source]}`}
-                </DialogDescription>
+              <div className="mt-5 grid grid-cols-3 gap-2">
+                <button onClick={onEdit} className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-white/15 bg-white/[0.07] px-3 text-[14px] font-semibold text-espresso-fg hover:bg-white/[0.12]">
+                  <Pencil className="h-4 w-4 text-gold-bright" /> Editar
+                </button>
+                {wa ? (
+                  <a href={wa} target="_blank" rel="noreferrer" className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-success px-3 text-[14px] font-semibold text-white hover:brightness-110">
+                    <MessageCircle className="h-4 w-4" /> WhatsApp
+                  </a>
+                ) : (
+                  <span className="inline-flex h-11 items-center justify-center rounded-full bg-white/[0.05] px-3 text-[13px] text-espresso-muted">Sem WhatsApp</span>
+                )}
+                <button onClick={onNewReservation} className="glass-gold inline-flex h-11 items-center justify-center gap-2 rounded-full px-3 text-[14px] font-semibold">
+                  <CalendarPlus className="h-4 w-4" /> Reservar
+                </button>
               </div>
-            </div>
-
-            {/* Ações */}
-            <div className="-mt-1 grid grid-cols-3 gap-2">
-              <button onClick={onEdit} className="glass inline-flex h-11 items-center justify-center gap-2 rounded-full px-3 text-[14px] font-semibold hover:bg-tint/[0.06]">
-                <Pencil className="h-4 w-4 text-gold-soft" /> Editar
-              </button>
-              {wa ? (
-                <a href={wa} target="_blank" rel="noreferrer" className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-success/12 px-3 text-[14px] font-semibold text-success hover:bg-success/20">
-                  <MessageCircle className="h-4 w-4" /> WhatsApp
-                </a>
-              ) : (
-                <span className="inline-flex h-11 items-center justify-center rounded-full bg-tint/[0.04] px-3 text-[13px] text-muted-foreground">Sem WhatsApp</span>
-              )}
-              <button onClick={onNewReservation} className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-gold/12 px-3 text-[14px] font-semibold text-gold-soft hover:bg-gold/20">
-                <CalendarPlus className="h-4 w-4" /> Reservar
-              </button>
             </div>
 
             {/* Resumo */}
-            <div className="surface grid grid-cols-2 overflow-hidden rounded-2xl sm:grid-cols-4">
+            <div className="card grid grid-cols-2 overflow-hidden sm:grid-cols-4">
               {stats.map((s, i) => (
                 <div key={s.label} className={cn("px-4 py-3", i % 2 === 1 && "border-l border-border/70", i >= 2 && "border-t border-border/70 sm:border-t-0", i === 2 && "sm:border-l")}>
                   <p className="text-[12px] text-muted-foreground">{s.label}</p>
@@ -124,7 +124,7 @@ export function ClientDetail({
             {totals.undefinedValue && <p className="-mt-3 text-[12px] text-muted-foreground">* Há reserva com valor a definir.</p>}
 
             {/* Contato */}
-            <div className="surface grid gap-2.5 rounded-2xl p-4 text-[14px]">
+            <div className="card grid gap-2.5 p-4 text-[14px]">
               <div className="flex items-center gap-3"><IdCard className="h-4 w-4 shrink-0 text-muted-foreground" />{client.cpf ? `CPF ${formatCpf(client.cpf)}` : <span className="text-muted-foreground">CPF não informado</span>}</div>
               <div className="flex items-center gap-3"><Phone className="h-4 w-4 shrink-0 text-muted-foreground" />{client.phone ? formatPhone(client.phone) : <span className="text-muted-foreground">Sem telefone</span>}</div>
               <div className="flex items-center gap-3"><Mail className="h-4 w-4 shrink-0 text-muted-foreground" />{client.email ? <span className="truncate">{client.email}</span> : <span className="text-muted-foreground">Sem e-mail</span>}</div>
@@ -154,7 +154,7 @@ export function ClientDetail({
                       variants={capVariants(ITEM, i)}
                       onClick={() => onOpenReservation(r.id)}
                       className={cn(
-                        "surface flex w-full items-center gap-3 rounded-2xl p-3 text-left transition-colors hover:border-gold/40",
+                        "card card-hover flex w-full items-center gap-3 p-3 text-left",
                         canceled && "opacity-60",
                         r.conflicts > 0 && !canceled && "border-destructive/40",
                       )}
@@ -163,7 +163,7 @@ export function ClientDetail({
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-2">
                           <p className="truncate text-[14px] font-semibold">
-                            {r.kind !== "diaria" ? KIND_LABEL[r.kind] : timeSlotLabel(r.time_slot)}
+                            {r.kind !== "diaria" ? KIND_LABEL[r.kind] : spanDays(r.event_date, r.event_date_end) > 1 ? `${spanDays(r.event_date, r.event_date_end)} diárias · ${periodShort(r.event_date, r.event_date_end)}` : timeSlotLabel(r.time_slot)}
                           </p>
                           <p className="tabular shrink-0 text-[14px] font-bold">{r.total_value == null ? "a definir" : brl(r.total_value)}</p>
                         </div>

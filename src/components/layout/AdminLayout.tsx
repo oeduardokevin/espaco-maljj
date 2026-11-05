@@ -1,93 +1,194 @@
 import { Suspense, useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { AnimatePresence, motion, LayoutGroup } from "framer-motion";
-import { LogOut, MoreHorizontal } from "lucide-react";
-import { Ambient } from "@/components/brand/Ambient";
+import { CalendarPlus, LogOut, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Plus, Search } from "lucide-react";
 import { Logo, Mark } from "@/components/brand/Logo";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
 import { useAuth, firstName } from "@/hooks/useAuth";
 import { cn } from "@/lib/utils";
-import { MOBILE_PRIMARY, NAV, isActive } from "./nav";
+import { MOBILE_PRIMARY, NAV, NAV_GROUPS, SETTINGS_ITEM, isActive, type NavItem } from "./nav";
 import { PageFallback } from "./PageFallback";
 import { GoogleAlert } from "./GoogleAlert";
 import { NotificationBell, useNotificationsRealtime } from "./NotificationBell";
+import { CommandPalette } from "./CommandPalette";
 import { ReservationSheet } from "@/components/reservations/ReservationSheet";
+import { ReservationForm } from "@/components/reservations/ReservationForm";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { OnboardingHost } from "@/components/onboarding/Onboarding";
 import { markStaffBrowser } from "@/lib/hosts";
+import { onNewReservation, openNewReservation, openSearch, type NewReservationOptions } from "@/lib/uiEvents";
+import { Avatar } from "@/components/kit";
 
-const SPRING = { type: "spring", stiffness: 520, damping: 40, mass: 0.9 } as const;
+const SPRING = { type: "spring", stiffness: 420, damping: 38, mass: 0.9 } as const;
+// Abrir/recolher o menu: mesma curva na barra e no conteúdo, para andarem juntos.
+const SLIDE = { duration: 0.38, ease: [0.22, 1, 0.36, 1] } as const;
+const COLLAPSE_KEY = "maljj-menu-recolhido";
 
-function initials(name: string, email: string) {
-  const base = name.trim() || email;
-  const parts = base.split(/[\s@.]+/).filter(Boolean);
-  return ((parts[0]?.[0] || "") + (parts[1]?.[0] || "")).toUpperCase() || "M";
+function readCollapsed() {
+  try { return localStorage.getItem(COLLAPSE_KEY) === "1"; } catch { return false; }
 }
 
-/* ── Computador: trilho lateral flutuante em vidro ─────────────────────── */
-function Sidebar() {
+/* ── Computador: barra lateral em café, recolhível ───────────────────────── */
+function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
   const { pathname } = useLocation();
   const { profile, signOut } = useAuth();
   const navigate = useNavigate();
 
+  const Item = ({ item }: { item: NavItem }) => {
+    const active = isActive(pathname, item);
+    const Icon = item.icon;
+    return (
+      <NavLink
+        to={item.to}
+        end={item.end}
+        title={collapsed ? item.label : undefined}
+        className={cn(
+          "group relative flex h-11 items-center rounded-xl text-[14.5px] font-medium transition-colors duration-200",
+          collapsed ? "justify-center px-0" : "gap-3 px-3",
+          active ? "text-espresso-fg" : "text-espresso-muted hover:bg-white/[0.05] hover:text-espresso-fg",
+        )}
+      >
+        {active && (
+          <motion.span
+            layoutId="side-active"
+            transition={SPRING}
+            className="absolute inset-0 rounded-xl bg-gradient-to-r from-gold/25 to-gold/[0.08] ring-1 ring-inset ring-gold/35"
+          />
+        )}
+        {active && <motion.span layoutId="side-bar" transition={SPRING} className="absolute -left-3 top-2 h-7 w-[3px] rounded-r-full bg-gold" />}
+        <Icon className={cn("relative h-[19px] w-[19px] shrink-0", active ? "text-gold-bright" : "")} strokeWidth={active ? 2 : 1.7} />
+        <AnimatePresence initial={false}>
+          {!collapsed && (
+            <motion.span
+              initial={{ opacity: 0, x: -6 }}
+              animate={{ opacity: 1, x: 0, transition: { delay: 0.08, duration: 0.2 } }}
+              exit={{ opacity: 0, x: -6, transition: { duration: 0.1 } }}
+              className="relative truncate"
+            >
+              {item.label}
+            </motion.span>
+          )}
+        </AnimatePresence>
+      </NavLink>
+    );
+  };
+
   return (
-    <aside className="glass-strong fixed bottom-3 left-3 top-3 z-40 hidden w-[244px] flex-col rounded-[28px] p-3 lg:flex">
-      <NotificationBell className="absolute right-3 top-3" />
-      <div className="flex justify-center px-4 pb-6 pt-6">
-        <Logo className="w-[172px]" />
+    <motion.aside
+      initial={false}
+      animate={{ width: collapsed ? "var(--sidebar-w-collapsed)" : "var(--sidebar-w)" }}
+      transition={SLIDE}
+      className="fixed bottom-0 left-0 top-0 z-40 hidden flex-col overflow-hidden border-r border-transparent bg-espresso text-espresso-fg dark:border-white/[0.06] lg:flex"
+    >
+      {/* brilho dourado no topo */}
+      <div className="pointer-events-none absolute -left-24 -top-24 h-64 w-64 rounded-full bg-gold/20 blur-3xl" />
+
+      <div className={cn("relative flex h-[76px] shrink-0 items-center", collapsed ? "justify-center" : "justify-between pl-5 pr-3")}>
+        <AnimatePresence initial={false} mode="wait">
+          {collapsed ? (
+            <motion.div key="m" initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.8 }} transition={{ duration: 0.18 }}>
+              <Mark className="h-8 w-auto" />
+            </motion.div>
+          ) : (
+            <motion.div key="l" initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { delay: 0.1 } }} exit={{ opacity: 0 }}>
+              <Logo className="w-[150px]" />
+            </motion.div>
+          )}
+        </AnimatePresence>
+        {!collapsed && (
+          <button onClick={onToggle} className="grid h-9 w-9 place-items-center rounded-lg text-espresso-muted transition-colors hover:bg-white/[0.07] hover:text-espresso-fg" aria-label="Recolher menu" title="Recolher menu">
+            <PanelLeftClose className="h-[18px] w-[18px]" />
+          </button>
+        )}
       </div>
-      <div className="hairline mx-3 mb-3 opacity-60" />
+
+      {collapsed && (
+        <button onClick={onToggle} className="mx-auto mb-2 grid h-9 w-9 place-items-center rounded-lg text-espresso-muted transition-colors hover:bg-white/[0.07] hover:text-espresso-fg" aria-label="Abrir menu" title="Abrir menu">
+          <PanelLeftOpen className="h-[18px] w-[18px]" />
+        </button>
+      )}
 
       <LayoutGroup id="sidebar">
-        <nav className="flex flex-1 flex-col gap-0.5 overflow-y-auto no-scrollbar">
-          {NAV.map((item) => {
-            const active = isActive(pathname, item);
-            const Icon = item.icon;
-            return (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.end}
-                className={cn(
-                  "relative flex h-11 items-center gap-3 rounded-2xl px-4 text-[15px] font-medium transition-colors duration-300",
-                  active ? "font-semibold text-gold-soft" : "text-foreground/70 hover:text-foreground",
+        <nav className="no-scrollbar relative flex-1 overflow-y-auto px-3 pb-3">
+          {NAV_GROUPS.map((g, gi) => (
+            <div key={g.label} className={cn(gi > 0 && "mt-5")}>
+              <AnimatePresence initial={false}>
+                {!collapsed ? (
+                  <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="mb-1.5 px-3 text-[10.5px] font-bold uppercase tracking-[0.16em] text-espresso-muted/70">
+                    {g.label}
+                  </motion.p>
+                ) : (
+                  gi > 0 && <div className="mx-auto mb-3 h-px w-8 bg-white/10" />
                 )}
-              >
-                {active && (
-                  <motion.span
-                    layoutId="side-pill"
-                    transition={SPRING}
-                    className="pill-active absolute inset-0 rounded-2xl"
-                  />
-                )}
-                <Icon className="relative h-[18px] w-[18px]" strokeWidth={active ? 2 : 1.6} />
-                <span className="relative">{item.label}</span>
-              </NavLink>
-            );
-          })}
+              </AnimatePresence>
+              <div className="flex flex-col gap-0.5">
+                {g.items.map((it) => <Item key={it.to} item={it} />)}
+              </div>
+            </div>
+          ))}
         </nav>
-      </LayoutGroup>
 
-      <div className="hairline mx-3 my-3 opacity-40" />
-      <div className="flex items-center gap-2 rounded-2xl px-2 py-2">
-        <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-gold/40 bg-gold/10 text-xs font-semibold text-gold-soft">
-          {initials(profile?.full_name || "", profile?.email || "")}
+        <div className="relative border-t border-white/[0.08] px-3 py-3">
+          <Item item={SETTINGS_ITEM} />
+          <div className={cn("mt-2 flex items-center rounded-xl", collapsed ? "flex-col gap-2 py-1" : "gap-2.5 bg-white/[0.04] p-2")}>
+            <Avatar name={profile?.full_name || profile?.email || "M"} className="h-9 w-9 bg-gold/20 text-gold-bright" />
+            {!collapsed && (
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[13.5px] font-semibold">{profile?.full_name || "Equipe"}</p>
+                <p className="truncate text-[11.5px] text-espresso-muted">{profile?.role === "owner" ? "Proprietária" : "Administrador"}</p>
+              </div>
+            )}
+            <button
+              onClick={async () => { await signOut(); navigate("/entrar", { replace: true }); }}
+              className="grid h-9 w-9 place-items-center rounded-lg text-espresso-muted transition-colors hover:bg-white/[0.07] hover:text-espresso-fg"
+              aria-label="Sair"
+              title="Sair"
+            >
+              <LogOut className="h-4 w-4" />
+            </button>
+          </div>
         </div>
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-semibold text-foreground">{profile?.full_name || "Equipe"}</p>
-          <p className="truncate text-xs text-muted-foreground">{profile?.role === "owner" ? "Proprietária" : "Admin"}</p>
-        </div>
-        <ThemeToggle className="h-9 w-9" />
-        <button
-          onClick={async () => { await signOut(); navigate("/entrar", { replace: true }); }}
-          className="grid h-9 w-9 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-tint/[0.06] hover:text-foreground"
-          aria-label="Sair"
-          title="Sair"
-        >
-          <LogOut className="h-4 w-4" />
-        </button>
+      </LayoutGroup>
+    </motion.aside>
+  );
+}
+
+/* ── Computador: barra de cima (título, busca, avisos, nova reserva) ─────── */
+function DesktopTopBar() {
+  const { pathname } = useLocation();
+  const current = NAV.find((n) => isActive(pathname, n));
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 4);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+  return (
+    <header className={cn(
+      "sticky top-0 z-30 hidden h-[68px] items-center gap-4 px-8 transition-[background-color,box-shadow,border-color] duration-300 lg:flex",
+      scrolled ? "border-b border-border bg-background/85 shadow-[0_8px_24px_-20px_rgb(var(--shadow-rgb)/0.5)] backdrop-blur-xl" : "border-b border-transparent",
+    )}>
+      <div className="flex min-w-0 items-center gap-2 text-[13.5px]">
+        <span className="text-muted-foreground">Espaço Maljj</span>
+        <span className="text-muted-foreground/50">/</span>
+        <span className="truncate font-semibold">{current?.label ?? "Painel"}</span>
       </div>
-    </aside>
+      <button
+        onClick={openSearch}
+        className="mx-auto flex h-10 w-full max-w-[440px] items-center gap-2.5 rounded-full border border-border bg-surface px-4 text-left text-[14px] text-muted-foreground shadow-card transition-colors hover:border-gold/45"
+      >
+        <Search className="h-4 w-4 text-gold-soft" />
+        <span className="flex-1 truncate">Buscar cliente, reserva ou tela…</span>
+        <kbd className="rounded-md border border-border bg-tint/[0.04] px-1.5 py-0.5 text-[11px] font-semibold">Ctrl K</kbd>
+      </button>
+      <div className="flex items-center gap-1.5">
+        <NotificationBell className="h-10 w-10 border border-border bg-surface shadow-card" />
+        <ThemeToggle className="h-10 w-10" />
+        <Button onClick={() => openNewReservation()} className="ml-1 h-10 px-4"><CalendarPlus /> Nova reserva</Button>
+      </div>
+    </header>
   );
 }
 
@@ -108,7 +209,7 @@ function MobileTopBar() {
   return (
     <header
       className={cn(
-        "fixed inset-x-0 top-0 z-40 pt-safe transition-[background-color,box-shadow,backdrop-filter] duration-500 ease-liquid lg:hidden",
+        "fixed inset-x-0 top-0 z-40 pt-safe transition-[background-color,box-shadow] duration-500 ease-liquid lg:hidden",
         scrolled ? "glass-strong !rounded-none" : "bg-transparent",
       )}
     >
@@ -124,19 +225,15 @@ function MobileTopBar() {
               transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
               className="text-[18px] font-bold leading-none tracking-tight text-foreground"
             >
-              {current?.label === "Dashboard" ? "Início" : current?.label}
+              {current?.short ?? current?.label}
             </motion.span>
           </AnimatePresence>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
+          <button onClick={openSearch} className="grid h-9 w-9 place-items-center rounded-full text-foreground/80 hover:bg-tint/[0.06]" aria-label="Buscar"><Search className="h-[18px] w-[18px]" /></button>
           <NotificationBell />
-          <ThemeToggle className="h-9 w-9" />
-          <NavLink
-            to="/admin/configuracoes"
-            className="grid h-9 w-9 place-items-center rounded-full border border-gold/40 bg-gold/10 text-xs font-semibold text-gold-soft"
-            aria-label="Minha conta"
-          >
-            {initials(profile?.full_name || "", profile?.email || "")}
+          <NavLink to="/admin/configuracoes" aria-label="Minha conta">
+            <Avatar name={profile?.full_name || profile?.email || "M"} className="h-9 w-9 text-xs" />
           </NavLink>
         </div>
       </div>
@@ -144,7 +241,7 @@ function MobileTopBar() {
   );
 }
 
-/* ── Celular: dock flutuante com a "gota" dourada que desliza ─────────── */
+/* ── Celular: dock flutuante + botão de nova reserva ───────────────────── */
 function MobileDock() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
@@ -156,47 +253,38 @@ function MobileDock() {
 
   useEffect(() => setMoreOpen(false), [pathname]);
 
+  const Tab = ({ item }: { item: NavItem }) => {
+    const active = isActive(pathname, item);
+    const Icon = item.icon;
+    return (
+      <NavLink to={item.to} end={item.end} className="relative flex h-[52px] flex-1 flex-col items-center justify-center gap-0.5 rounded-full">
+        {active && <motion.span layoutId="dock-pill" transition={SPRING} className="absolute inset-0 rounded-full bg-espresso dark:bg-gold/90" />}
+        <Icon className={cn("relative h-5 w-5 transition-colors duration-300", active ? "text-gold-bright dark:text-ink" : "text-foreground/65")} strokeWidth={active ? 2.1 : 1.6} />
+        <span className={cn("relative text-[10.5px] font-semibold transition-colors duration-300", active ? "text-espresso-fg dark:text-ink" : "text-foreground/60")}>
+          {item.short || item.label}
+        </span>
+      </NavLink>
+    );
+  };
+
   return (
     <>
-      <nav
-        className="fixed inset-x-0 z-40 flex justify-center px-4 lg:hidden"
-        style={{ bottom: "calc(var(--safe-bottom) + 12px)" }}
+      <button
+        onClick={() => openNewReservation()}
+        className="glass-gold fixed right-4 z-40 grid h-14 w-14 place-items-center rounded-full active:scale-95 lg:hidden"
+        style={{ bottom: "calc(var(--safe-bottom) + 86px)" }}
+        aria-label="Nova reserva"
       >
+        <Plus className="h-6 w-6" strokeWidth={2.4} />
+      </button>
+      <nav className="fixed inset-x-0 z-40 flex justify-center px-4 lg:hidden" style={{ bottom: "calc(var(--safe-bottom) + 12px)" }}>
         <LayoutGroup id="dock">
           <div className="glass-strong flex w-full max-w-[420px] items-center justify-between rounded-full p-1.5">
-            {primary.map((item) => {
-              const active = isActive(pathname, item);
-              const Icon = item.icon;
-              return (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  end={item.end}
-                  className="relative flex h-[52px] flex-1 flex-col items-center justify-center gap-0.5 rounded-full"
-                >
-                  {active && (
-                    <motion.span layoutId="dock-pill" transition={SPRING} className="glass-gold absolute inset-0 rounded-full" />
-                  )}
-                  <Icon
-                    className={cn("relative h-5 w-5 transition-colors duration-300", active ? "text-ink" : "text-foreground/70")}
-                    strokeWidth={active ? 2.1 : 1.6}
-                  />
-                  <span className={cn("relative text-[11px] font-semibold transition-colors duration-300", active ? "text-ink" : "text-foreground/60")}>
-                    {item.short || item.label}
-                  </span>
-                </NavLink>
-              );
-            })}
-            <button
-              onClick={() => setMoreOpen(true)}
-              className="relative flex h-[52px] flex-1 flex-col items-center justify-center gap-0.5 rounded-full"
-              aria-label="Mais opções"
-            >
-              {moreActive && (
-                <motion.span layoutId="dock-pill" transition={SPRING} className="glass-gold absolute inset-0 rounded-full" />
-              )}
-              <MoreHorizontal className={cn("relative h-5 w-5", moreActive ? "text-ink" : "text-foreground/70")} />
-              <span className={cn("relative text-[11px] font-semibold", moreActive ? "text-ink" : "text-foreground/60")}>Mais</span>
+            {primary.map((item) => <Tab key={item.to} item={item} />)}
+            <button onClick={() => setMoreOpen(true)} className="relative flex h-[52px] flex-1 flex-col items-center justify-center gap-0.5 rounded-full" aria-label="Mais opções">
+              {moreActive && <motion.span layoutId="dock-pill" transition={SPRING} className="absolute inset-0 rounded-full bg-espresso dark:bg-gold/90" />}
+              <MoreHorizontal className={cn("relative h-5 w-5", moreActive ? "text-gold-bright dark:text-ink" : "text-foreground/65")} />
+              <span className={cn("relative text-[10.5px] font-semibold", moreActive ? "text-espresso-fg dark:text-ink" : "text-foreground/60")}>Mais</span>
             </button>
           </div>
         </LayoutGroup>
@@ -215,26 +303,30 @@ function MobileDock() {
                   key={item.to}
                   to={item.to}
                   className={cn(
-                    "flex h-24 flex-col justify-between rounded-[22px] p-4 transition-colors",
-                    active ? "pill-active text-gold-soft" : "surface text-foreground/85 hover:text-foreground",
+                    "flex min-h-[96px] flex-col justify-between rounded-[22px] p-4 transition-colors",
+                    active ? "bg-espresso text-espresso-fg" : "card text-foreground/85",
                   )}
                 >
-                  <Icon className="h-5 w-5" strokeWidth={1.7} />
-                  <span className="text-[15px] font-semibold">{item.label}</span>
+                  <Icon className={cn("h-5 w-5", active ? "text-gold-bright" : "text-gold-soft")} strokeWidth={1.8} />
+                  <span>
+                    <span className="block text-[15px] font-semibold">{item.label}</span>
+                    {item.hint && <span className={cn("block text-[12px]", active ? "text-espresso-muted" : "text-muted-foreground")}>{item.hint}</span>}
+                  </span>
                 </NavLink>
               );
             })}
           </div>
-          <div className="flex items-center justify-between rounded-[22px] px-1 pt-1">
-            <span className="text-sm text-muted-foreground">
-              {firstName(profile) ? `Conectado como ${firstName(profile)}` : profile?.email}
-            </span>
-            <button
-              onClick={async () => { await signOut(); navigate("/entrar", { replace: true }); }}
-              className="flex items-center gap-2 rounded-full px-4 py-2 text-sm text-foreground/80 hover:bg-tint/[0.06]"
-            >
-              <LogOut className="h-4 w-4" /> Sair
-            </button>
+          <div className="flex items-center justify-between gap-2 px-1 pt-1">
+            <span className="text-sm text-muted-foreground">{firstName(profile) ? `Conectado como ${firstName(profile)}` : profile?.email}</span>
+            <div className="flex items-center gap-1">
+              <ThemeToggle className="h-10 w-10" />
+              <button
+                onClick={async () => { await signOut(); navigate("/entrar", { replace: true }); }}
+                className="flex items-center gap-2 rounded-full px-4 py-2 text-sm text-foreground/80 hover:bg-tint/[0.06]"
+              >
+                <LogOut className="h-4 w-4" /> Sair
+              </button>
+            </div>
           </div>
         </DialogContent>
       </Dialog>
@@ -242,7 +334,7 @@ function MobileDock() {
   );
 }
 
-/** Links dos avisos (?reserva=id) abrem a ficha da reserva em qualquer tela. */
+/** Links dos avisos e da busca (?reserva=id) abrem a ficha da reserva em qualquer tela. */
 function ReservationFromLink() {
   const [params, setParams] = useSearchParams();
   const id = params.get("reserva");
@@ -254,36 +346,63 @@ function ReservationFromLink() {
   );
 }
 
+/** "Nova reserva" de qualquer tela (barra de cima, botão flutuante, busca, Início). */
+function GlobalNewReservation() {
+  const [opts, setOpts] = useState<NewReservationOptions | null>(null);
+  const [, setParams] = useSearchParams();
+  useEffect(() => onNewReservation((o) => setOpts(o)), []);
+  return (
+    <ReservationForm
+      open={!!opts}
+      onOpenChange={(o) => !o && setOpts(null)}
+      initialDate={opts?.date}
+      initialClient={opts?.client ?? null}
+      onSaved={(id) => setParams((p) => { const n = new URLSearchParams(p); n.set("reserva", id); return n; }, { replace: true })}
+    />
+  );
+}
+
 export default function AdminLayout() {
   const location = useLocation();
+  const [collapsed, setCollapsed] = useState(readCollapsed);
   useNotificationsRealtime();
   // Navegador da equipe: o site (espacomaljj.com.br) não conta essas visitas nas métricas.
   useEffect(() => { markStaffBrowser(); }, []);
 
+  const toggle = () => setCollapsed((c) => {
+    const n = !c;
+    try { localStorage.setItem(COLLAPSE_KEY, n ? "1" : "0"); } catch { /* sem armazenamento */ }
+    return n;
+  });
+
   return (
-    <div className="relative min-h-[100dvh]">
-      <Ambient intensity={0.9} />
-      <Sidebar />
+    <div className="relative min-h-[100dvh]" style={{ ["--sb" as string]: collapsed ? "var(--sidebar-w-collapsed)" : "var(--sidebar-w)" }}>
+      <Sidebar collapsed={collapsed} onToggle={toggle} />
       <MobileTopBar />
 
-      <main className="w-full px-4 pb-[calc(var(--safe-bottom)+112px)] pt-[calc(var(--safe-top)+68px)] lg:pb-12 lg:pl-[292px] lg:pr-10 lg:pt-10">
-        <GoogleAlert />
-        {/* Só animação de entrada: a página anterior sai na hora (nunca fica tela em branco). */}
-        <motion.div
-          key={location.pathname}
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ type: "spring", stiffness: 260, damping: 30 }}
-          className="mx-auto w-full max-w-[1120px] lg:mx-0"
-        >
-          <Suspense fallback={<PageFallback />}>
-            <Outlet />
-          </Suspense>
-        </motion.div>
-      </main>
+      <div className="min-h-[100dvh] transition-[padding] duration-[380ms] ease-liquid lg:pl-[var(--sb)]">
+        <DesktopTopBar />
+        <main className="w-full px-4 pb-[calc(var(--safe-bottom)+112px)] pt-[calc(var(--safe-top)+68px)] lg:px-8 lg:pb-12 lg:pt-4">
+          <GoogleAlert />
+          {/* Só animação de entrada: a página anterior sai na hora (nunca fica tela em branco). */}
+          <motion.div
+            key={location.pathname}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ type: "spring", stiffness: 260, damping: 30 }}
+            className="mx-auto w-full max-w-[1280px]"
+          >
+            <Suspense fallback={<PageFallback />}>
+              <Outlet />
+            </Suspense>
+          </motion.div>
+        </main>
+      </div>
 
       <MobileDock />
       <ReservationFromLink />
+      <GlobalNewReservation />
+      <CommandPalette />
       <OnboardingHost />
     </div>
   );

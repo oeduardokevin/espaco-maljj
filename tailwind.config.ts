@@ -32,7 +32,7 @@ export default {
           foreground: "hsl(var(--secondary-foreground))",
         },
         destructive: {
-          DEFAULT: "hsl(var(--destructive))",
+          DEFAULT: "hsl(var(--destructive) / <alpha-value>)",
           foreground: "hsl(var(--destructive-foreground))",
         },
         muted: {
@@ -51,12 +51,22 @@ export default {
           DEFAULT: "hsl(var(--card))",
           foreground: "hsl(var(--card-foreground))",
         },
-        success: "hsl(var(--success))",
-        warning: "hsl(var(--warning))",
+        success: "hsl(var(--success) / <alpha-value>)",
+        warning: "hsl(var(--warning) / <alpha-value>)",
+        info: "hsl(var(--info) / <alpha-value>)",
+        plum: "hsl(var(--plum) / <alpha-value>)",
+        espresso: {
+          DEFAULT: "hsl(var(--espresso) / <alpha-value>)",
+          2: "hsl(var(--espresso-2) / <alpha-value>)",
+          3: "hsl(var(--espresso-3) / <alpha-value>)",
+          fg: "hsl(var(--espresso-fg) / <alpha-value>)",
+          muted: "hsl(var(--espresso-muted) / <alpha-value>)",
+        },
         gold: {
-          DEFAULT: "hsl(var(--gold))",
-          soft: "hsl(var(--gold-soft))",
-          deep: "hsl(var(--gold-deep))",
+          DEFAULT: "hsl(var(--gold) / <alpha-value>)",
+          soft: "hsl(var(--gold-soft) / <alpha-value>)",
+          deep: "hsl(var(--gold-deep) / <alpha-value>)",
+          bright: "hsl(var(--gold-bright) / <alpha-value>)",
         },
         ink: "hsl(var(--ink))",
         surface: "hsl(var(--surface))",
@@ -69,6 +79,16 @@ export default {
         sm: "calc(var(--radius) - 8px)",
         xl: "calc(var(--radius) + 4px)",
         "2xl": "calc(var(--radius) + 10px)",
+      },
+      // Passos de transparência usados no sistema (o Tailwind só gera 5, 10, 15...).
+      opacity: {
+        3: "0.03", 4: "0.04", 6: "0.06", 7: "0.07", 8: "0.08", 9: "0.09",
+        12: "0.12", 14: "0.14", 16: "0.16", 18: "0.18", 22: "0.22", 28: "0.28",
+      },
+      boxShadow: {
+        card: "0 1px 2px rgb(var(--shadow-rgb) / 0.06), 0 6px 18px -12px rgb(var(--shadow-rgb) / 0.28)",
+        lift: "0 2px 4px rgb(var(--shadow-rgb) / 0.06), 0 18px 36px -18px rgb(var(--shadow-rgb) / 0.42)",
+        pop: "0 24px 60px -24px rgb(var(--shadow-rgb) / 0.55)",
       },
       letterSpacing: {
         label: "0.08em",

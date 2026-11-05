@@ -1,6 +1,9 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
-import { CalendarRange, ChevronLeft, ChevronRight, FileDown, FileSpreadsheet, Landmark, Loader2, PieChart } from "lucide-react";
+import { CalendarRange, ChevronLeft, ChevronRight, FileBarChart, FileDown, FileSpreadsheet, Landmark, Loader2, PieChart } from "lucide-react";
+import { cn } from "@/lib/utils";
+
+const TONES = ["bg-info/12 text-info", "bg-gold/15 text-gold-soft", "bg-success/12 text-success"];
 import { toast } from "sonner";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -12,7 +15,7 @@ type Job = "contador-pdf" | "contador-csv" | "futuras-pdf" | "futuras-csv" | "fi
 
 function MonthPicker({ ym, onChange }: { ym: string; onChange: (v: string) => void }) {
   return (
-    <div className="glass inline-flex items-center gap-1 rounded-full p-1">
+    <div className="inline-flex items-center gap-1 rounded-full border border-border bg-surface p-1">
       <button onClick={() => onChange(shiftMonth(ym, -1))} className="grid h-8 w-8 place-items-center rounded-full hover:bg-tint/[0.06]" aria-label="Mês anterior"><ChevronLeft className="h-4 w-4" /></button>
       <span className="min-w-[132px] text-center text-[14px] font-semibold ">{monthLabel(ym)}</span>
       <button onClick={() => onChange(shiftMonth(ym, 1))} className="grid h-8 w-8 place-items-center rounded-full hover:bg-tint/[0.06]" aria-label="Próximo mês"><ChevronRight className="h-4 w-4" /></button>
@@ -67,12 +70,12 @@ export default function Reports() {
 
   return (
     <>
-      <PageHeader title="Relatórios" subtitle="PDF com a marca e planilha para o Excel" />
+      <PageHeader title="Relatórios" icon={FileBarChart} tone="espresso" subtitle="PDF com a marca e planilha para o Excel — para o contador e para acompanhar o mês" />
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {cards.map((r, i) => (
           <motion.div key={r.title} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ type: "spring", stiffness: 260, damping: 28, delay: i * 0.05 }}
-            className="surface flex flex-col rounded-[24px] p-5">
-            <div className="glass mb-5 grid h-11 w-11 place-items-center rounded-xl text-gold-soft">
+            className="card flex flex-col p-5 transition-shadow hover:shadow-lift">
+            <div className={cn("mb-5 grid h-12 w-12 place-items-center rounded-2xl", TONES[i % TONES.length])}>
               <r.icon className="h-5 w-5" strokeWidth={1.6} />
             </div>
             <p className="text-lg font-bold tracking-tight">{r.title}</p>

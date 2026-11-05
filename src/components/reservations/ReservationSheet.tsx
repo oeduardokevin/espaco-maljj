@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  AlertTriangle, Ban, Banknote, Copy, Eye, FilePlus2, FileSignature, Gift, Image as ImageIcon, Loader2, MessageCircle,
-  Pencil, Phone, Plus, Receipt as ReceiptIcon, ScanText, Trash2, X,
+  AlertTriangle, Ban, Banknote, CalendarCheck, CalendarClock, Check, CheckCircle2, CircleDollarSign, Clock, Copy, Eye,
+  FilePlus2, FileSignature, Gift, Globe, Image as ImageIcon, Link2, Loader2, MessageCircle, PartyPopper, Pencil, PenLine,
+  Phone, Plus, Receipt as ReceiptIcon, ScanText, Sparkles, StickyNote, Trash2, User, Wallet, X, type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -17,8 +18,9 @@ import { todayISO } from "@/lib/dates";
 import { cancelReservation, contractLink, dbError, deletePayment, generateContract, readReceipt, receiptUrl, rejectReceipt } from "@/data/actions";
 import { ReceiptAiBadge, ReceiptAiDetails } from "./ReceiptAi";
 import {
-  KIND_LABEL, PAYMENT_SHORT, PAYMENT_TONE, brl, dateBR, dateLong, firstWord, formatPhone, timeSlotLabel, waLink,
+  KIND_LABEL, PAYMENT_SHORT, PAYMENT_TONE, brl, dateBR, firstWord, formatPhone, periodLong, periodShort, spanDays, timeSlotLabel, waLink,
 } from "@/lib/format";
+import { Chip, IconAction, Progress, Segmented, Stepper, ToneIcon } from "@/components/kit";
 import { cn } from "@/lib/utils";
 import type { Receipt } from "@/lib/types";
 
@@ -35,6 +37,18 @@ function ReceiptThumb({ r, onOpen }: { r: Receipt; onOpen: (url: string, mime: s
     >
       {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImageIcon className="h-5 w-5 text-gold-soft" />}
     </button>
+  );
+}
+
+function Info({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value: React.ReactNode }) {
+  return (
+    <div className="flex items-start gap-3 rounded-2xl border border-border bg-surface px-3.5 py-3">
+      <ToneIcon icon={Icon} tone="muted" size="sm" />
+      <div className="min-w-0">
+        <p className="text-[11px] font-bold uppercase tracking-[0.1em] text-muted-foreground">{label}</p>
+        <p className="mt-0.5 break-words text-[14.5px] font-semibold">{value}</p>
+      </div>
+    </div>
   );
 }
 
@@ -58,8 +72,9 @@ export function ReservationSheet({ reservationId, onClose }: { reservationId: st
   const [preview, setPreview] = useState<{ url: string; mime: string | null } | null>(null);
   const [reading, setReading] = useState<string | null>(null);
   const autoRead = useRef(new Set<string>());
+  const [tab, setTab] = useState<"evento" | "pagamentos" | "contrato">("evento");
 
-  useEffect(() => { if (!reservationId) { setViewContract(false); setPreview(null); } }, [reservationId]);
+  useEffect(() => { if (!reservationId) { setViewContract(false); setPreview(null); } else setTab("evento"); }, [reservationId]);
 
   const refresh = () => Promise.all(
     ["calendar", "reservations", "reservation", "reservation-extras", "contracts", "receipts", "client-res", "finance"].map((k) => qc.invalidateQueries({ queryKey: [k] })),
@@ -139,204 +154,276 @@ export function ReservationSheet({ reservationId, onClose }: { reservationId: st
     ? waLink(r.client_phone, `Olá, ${firstWord(r.client_name)}! Aqui é do Espaço Maljj. Segue o contrato da sua reserva para ${dateBR(r.event_date)}. É só abrir, ler e assinar com sua rubrica: ${contractLink(contract.token)}`)
     : null;
 
+  const total = r?.total_value ?? null;
+  const paid = Number(r?.paid_total ?? 0);
+  const pct = total ? Math.min(100, Math.round((paid / total) * 100)) : 0;
+  const signed = contract?.status === "assinado";
+  const depositOk = r?.payment_status === "sinal_pago" || r?.payment_status === "pago";
+  const stepDone = [true, !!contract, signed, depositOk, r?.payment_status === "pago"];
+  const stepNow = stepDone.findIndex((d) => !d);
+  const nDays = r ? spanDays(r.event_date, r.event_date_end) : 1;
+  const statusChip = !r ? null
+    : r.status === "cancelada" ? <Chip tone="muted" icon={Ban}>Cancelada</Chip>
+    : r.status === "pre_reserva" ? <Chip tone="warning" icon={Clock}>Pré-reserva</Chip>
+    : signed && depositOk ? <Chip tone="success" icon={CheckCircle2}>Confirmada</Chip>
+    : signed ? <Chip tone="info" icon={PenLine}>Assinada</Chip>
+    : <Chip tone="gold" icon={CalendarCheck}>Reservada</Chip>;
+
+  const dueInfo = r && r.status === "reservada" && (r.remaining ?? 0) > 0 && r.payment_status !== "nao_informado" ? (() => {
+    const dd = dueDate(r, settings);
+    return { date: dd, days: daysBetween(todayISO(), dd) };
+  })() : null;
+
   return (
     <>
       <Dialog open={!!reservationId} onOpenChange={(o) => !o && onClose()}>
-        <DialogContent className="sm:max-w-xl">
+        <DialogContent className="gap-0 p-0 sm:max-w-4xl sm:p-0" hideGrab>
           {isLoading || !r ? (
-            <div className="space-y-3 py-6"><div className="skeleton h-7 w-2/3" /><div className="skeleton h-24" /><div className="skeleton h-24" /></div>
+            <div className="space-y-3 p-6"><div className="skeleton h-24" /><div className="skeleton h-40" /><div className="skeleton h-24" /></div>
           ) : (
             <>
-              <div className="pr-6">
-                <DialogTitle className="flex items-center gap-2">
-                  {r.kind !== "diaria" && <Gift className="h-5 w-5 text-gold-soft" />} {r.client_name}
-                </DialogTitle>
-                <DialogDescription className="mt-1">
-                  {dateLong(r.event_date)}{r.event_date_end && ` e ${dateBR(r.event_date_end, { day: "2-digit", month: "2-digit" })}`} ·{" "}
-                  {r.kind !== "diaria" ? KIND_LABEL[r.kind] : timeSlotLabel(r.time_slot)}
-                </DialogDescription>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {r.status === "pre_reserva" && (
-                    <span className="rounded-full border border-warning/30 bg-warning/12 px-2.5 py-1 text-xs font-semibold text-warning">Pré-reserva · aguardando sinal</span>
-                  )}
-                  {r.status === "cancelada" && <span className="rounded-full border border-border px-2.5 py-1 text-xs font-semibold text-muted-foreground">Cancelada</span>}
-                  <span className={cn("rounded-full border px-2.5 py-1 text-xs font-semibold", PAYMENT_TONE[r.payment_status].chip)}>{PAYMENT_SHORT[r.payment_status]}</span>
-                  {r.source === "importacao" && <span className="rounded-full bg-tint/[0.05] px-2.5 py-1 text-xs font-medium text-muted-foreground">Importada do PDF</span>}
+              {/* ── Faixa de cabeçalho ───────────────────────────────── */}
+              <div className="hero-espresso px-6 pb-6 pt-7 sm:rounded-t-2xl sm:px-8">
+                <button onClick={onClose} className="absolute right-4 top-4 z-10 grid h-9 w-9 place-items-center rounded-full text-espresso-muted hover:bg-white/10 hover:text-espresso-fg" aria-label="Fechar"><X className="h-5 w-5" /></button>
+                <div className="flex flex-wrap items-start gap-4 pr-10">
+                  <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gold/20 text-gold-bright">
+                    {r.kind !== "diaria" ? <Gift className="h-6 w-6" /> : <PartyPopper className="h-6 w-6" />}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <DialogTitle className="text-[22px] font-bold leading-tight text-espresso-fg sm:text-[26px]">{r.client_name}</DialogTitle>
+                    <DialogDescription className="mt-1 text-[14px] text-espresso-muted">
+                      {periodLong(r.event_date, r.event_date_end)} · {r.kind !== "diaria" ? KIND_LABEL[r.kind] : timeSlotLabel(r.time_slot)}
+                    </DialogDescription>
+                  </div>
+                </div>
+                <div className="mt-5 flex flex-wrap items-end justify-between gap-3">
+                  <div>
+                    <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-espresso-muted">Valor total{nDays > 1 ? ` · ${nDays} diárias` : ""}</p>
+                    <p className="tabular font-display text-[34px] leading-none text-espresso-fg">{total == null ? "A definir" : brl(total)}</p>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5 [&>span]:border-white/15 [&>span]:bg-white/10 [&>span]:text-espresso-fg">
+                    {statusChip}
+                    <span className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-[3px] text-[12px] font-semibold"><span className={cn("h-1.5 w-1.5 rounded-full", PAYMENT_TONE[r.payment_status].dot)} />{PAYMENT_SHORT[r.payment_status]}</span>
+                    {r.source === "importacao" && <span className="inline-flex items-center rounded-full border px-2.5 py-[3px] text-[12px] font-semibold">Importada</span>}
+                    {r.source === "site" && <span className="inline-flex items-center gap-1 rounded-full border px-2.5 py-[3px] text-[12px] font-semibold"><Globe className="h-3 w-3" /> Site</span>}
+                  </div>
                 </div>
               </div>
 
-              {r.conflicts > 0 && r.status !== "cancelada" && (
-                <div className="flex items-start gap-2 rounded-2xl bg-destructive/10 px-4 py-3 text-[14px] text-destructive">
-                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-                  <span>Há mais {r.conflicts === 1 ? "uma reserva" : `${r.conflicts} reservas`} nesta data. Se esta não vale, use <b>Cancelar reserva</b> abaixo.</span>
-                </div>
-              )}
-
-              {/* Valores */}
-              <div className="surface grid grid-cols-3 gap-2 rounded-2xl p-4 text-[14px]">
-                <div><p className="text-muted-foreground">Total</p><p className="tabular font-bold">{r.total_value == null ? "A definir" : brl(r.total_value)}</p></div>
-                <div><p className="text-muted-foreground">Pago</p><p className="tabular font-bold">{brl(r.paid_total)}</p></div>
-                <div><p className="text-muted-foreground">Falta</p><p className="tabular font-bold">{r.remaining == null ? "—" : brl(r.remaining)}</p></div>
-                {r.status === "reservada" && (r.remaining ?? 0) > 0 && r.payment_status !== "nao_informado" && (() => {
-                  const due = dueDate(r, settings);
-                  const d = daysBetween(todayISO(), due);
-                  return (
-                    <p className={cn("col-span-3 text-[13px]", d < 0 ? "font-semibold text-destructive" : d <= 7 ? "text-warning" : "text-muted-foreground")}>
-                      Restante até {dateBR(due)}{d < 0 ? ` · ${-d} ${-d === 1 ? "dia" : "dias"} de atraso` : d === 0 ? " · vence hoje" : ""}
-                    </p>
-                  );
-                })()}
-                {(r.addon_gas || r.addon_fliperama) && (
-                  <p className="col-span-3 text-[13px] text-muted-foreground">Adicionais: {[r.addon_gas && "gás", r.addon_fliperama && "fliperama"].filter(Boolean).join(" e ")}</p>
+              <div className="space-y-4 p-5 sm:p-7">
+                {r.conflicts > 0 && r.status !== "cancelada" && (
+                  <div className="flex items-start gap-2 rounded-2xl border border-destructive/30 bg-destructive/[0.07] px-4 py-3 text-[14px] text-destructive">
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                    <span>Há mais {r.conflicts === 1 ? "uma reserva" : `${r.conflicts} reservas`} nesta data. Se esta não vale, use <b>Cancelar reserva</b>.</span>
+                  </div>
                 )}
-                {r.notes && <p className="col-span-3 text-[13px] text-muted-foreground">{r.notes}</p>}
-              </div>
 
-              <div className="flex flex-wrap gap-2">
-                {r.client_phone && (
-                  <a href={`tel:+55${r.client_phone}`} className="inline-flex h-10 items-center gap-1.5 rounded-full bg-tint/[0.05] px-4 text-[14px] font-medium hover:bg-tint/[0.09]">
-                    <Phone className="h-4 w-4" /> {formatPhone(r.client_phone)}
-                  </a>
-                )}
-                {wa && (
-                  <a href={wa} target="_blank" rel="noreferrer" className="inline-flex h-10 items-center gap-1.5 rounded-full bg-success/12 px-4 text-[14px] font-semibold text-success hover:bg-success/20">
-                    <MessageCircle className="h-4 w-4" /> WhatsApp
-                  </a>
-                )}
-              </div>
+                <div className="grid gap-4 lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)]">
+                  {/* ── Coluna: pagamento e etapas ─────────────────────── */}
+                  <div className="space-y-4">
+                    <div className="card p-4">
+                      <div className="flex items-baseline justify-between">
+                        <p className="text-[12px] font-bold uppercase tracking-[0.1em] text-muted-foreground">Pagamento</p>
+                        <p className="tabular text-[12.5px] text-muted-foreground">{brl(paid)} / {total == null ? "—" : brl(total)}</p>
+                      </div>
+                      <p className="mt-1 text-[24px] font-bold leading-tight">{pct}% pago</p>
+                      <Progress value={pct} tone={pct >= 100 ? "success" : "gold"} className="mt-2 h-2" />
+                      <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+                        <div className="rounded-xl bg-gold/10 px-1 py-2"><p className="text-[10.5px] font-bold uppercase tracking-wide text-gold-soft">Sinal</p><p className="tabular text-[13.5px] font-bold">{brl(deposit)}</p></div>
+                        <div className="rounded-xl bg-success/10 px-1 py-2"><p className="text-[10.5px] font-bold uppercase tracking-wide text-success">Pago</p><p className="tabular text-[13.5px] font-bold">{brl(paid)}</p></div>
+                        <div className={cn("rounded-xl px-1 py-2", (r.remaining ?? 0) > 0 ? "bg-warning/10" : "bg-tint/[0.05]")}><p className={cn("text-[10.5px] font-bold uppercase tracking-wide", (r.remaining ?? 0) > 0 ? "text-warning" : "text-muted-foreground")}>Falta</p><p className="tabular text-[13.5px] font-bold">{r.remaining == null ? "—" : brl(r.remaining)}</p></div>
+                      </div>
+                      {dueInfo && (
+                        <p className={cn("mt-3 flex items-center gap-1.5 text-[12.5px]", dueInfo.days < 0 ? "font-semibold text-destructive" : dueInfo.days <= 7 ? "font-semibold text-warning" : "text-muted-foreground")}>
+                          <CalendarClock className="h-3.5 w-3.5" /> Restante até {dateBR(dueInfo.date)}{dueInfo.days < 0 ? ` · ${-dueInfo.days} ${-dueInfo.days === 1 ? "dia" : "dias"} de atraso` : dueInfo.days === 0 ? " · vence hoje" : ""}
+                        </p>
+                      )}
+                    </div>
 
-              {/* Contrato */}
-              <section className="glass rounded-2xl p-4">
-                <div className="mb-3 flex items-center justify-between gap-2">
-                  <p className="flex items-center gap-2 font-bold"><FileSignature className="h-4 w-4 text-gold-soft" /> Contrato</p>
-                  {contract && <ContractStatusBadge c={contract} />}
-                </div>
-                {contract ? (
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    <Button onClick={() => setViewContract(true)} className="w-full"><Eye /> Abrir contrato</Button>
-                    {contract.status !== "assinado" ? (
-                      <>
-                        {waContract && (
-                          <Button asChild variant="outline" className="w-full">
-                            <a href={waContract} target="_blank" rel="noreferrer"><MessageCircle /> Enviar pelo WhatsApp</a>
+                    {r.status !== "cancelada" && (
+                      <div className="card p-4">
+                        <p className="mb-3 text-[12px] font-bold uppercase tracking-[0.1em] text-muted-foreground">Etapa da reserva</p>
+                        <Stepper steps={["Criada", "Contrato", "Assinado", "Sinal", "Quitado"]} current={stepNow === -1 ? 5 : stepNow} />
+                      </div>
+                    )}
+
+                    <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+                      {r.client_phone && (
+                        <a href={`tel:+55${r.client_phone}`} className="inline-flex h-10 whitespace-nowrap items-center justify-center gap-1.5 rounded-full border border-border bg-surface px-4 text-[14px] font-medium hover:border-gold/45">
+                          <Phone className="h-4 w-4" /> {formatPhone(r.client_phone)}
+                        </a>
+                      )}
+                      {wa && (
+                        <a href={wa} target="_blank" rel="noreferrer" className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-success px-4 text-[14px] font-semibold text-white hover:brightness-110">
+                          <MessageCircle className="h-4 w-4" /> WhatsApp
+                        </a>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* ── Coluna: abas ──────────────────────────────────── */}
+                  <div className="min-w-0 space-y-4">
+                    <Segmented<"evento" | "pagamentos" | "contrato">
+                      layoutId="sheet-tab"
+                      value={tab}
+                      onChange={setTab}
+                      options={[
+                        { id: "evento", label: "Evento", icon: CalendarCheck },
+                        { id: "pagamentos", label: "Pagamentos", icon: Wallet, count: (extras?.payments ?? []).length + pending.length || undefined },
+                        { id: "contrato", label: "Contrato", icon: FileSignature },
+                      ]}
+                    />
+
+                    {tab === "evento" && (
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        <Info icon={User} label="Cliente" value={r.client_name} />
+                        <Info icon={CalendarCheck} label={nDays > 1 ? `Datas · ${nDays} diárias` : "Data"} value={periodShort(r.event_date, r.event_date_end)} />
+                        <Info icon={Clock} label="Horário" value={r.kind !== "diaria" ? KIND_LABEL[r.kind] : timeSlotLabel(r.time_slot)} />
+                        <Info icon={Sparkles} label="Adicionais" value={[r.addon_gas && "Gás", r.addon_fliperama && "Fliperama"].filter(Boolean).join(" e ") || "Nenhum"} />
+                        <Info icon={CircleDollarSign} label={`Sinal (${Number(r.deposit_percent)}%)`} value={brl(deposit)} />
+                        <Info icon={Globe} label="Origem" value={r.source === "site" ? "Reservou pelo site" : r.source === "importacao" ? "Importada do sistema antigo" : "Cadastrada no painel"} />
+                        {r.notes && <div className="sm:col-span-2"><Info icon={StickyNote} label="Observações" value={r.notes} /></div>}
+                      </div>
+                    )}
+
+                    {tab === "contrato" && (
+                      <section className="card p-4">
+                        <div className="mb-3 flex items-center justify-between gap-2">
+                          <p className="flex items-center gap-2 font-bold"><FileSignature className="h-4 w-4 text-gold-soft" /> Contrato{contract ? ` nº ${String(contract.number).padStart(4, "0")}` : ""}</p>
+                          {contract && <ContractStatusBadge c={contract} />}
+                        </div>
+                        {contract ? (
+                          <>
+                            <div className="mb-3 flex items-center gap-2 rounded-xl border border-border bg-tint/[0.03] px-3 py-2.5 text-[13px]">
+                              <Link2 className="h-4 w-4 shrink-0 text-gold-soft" />
+                              <span className="min-w-0 flex-1 truncate text-muted-foreground">{contractLink(contract.token).replace(/^https?:\/\//, "")}</span>
+                            </div>
+                            <div className="grid gap-2 sm:grid-cols-2">
+                              <Button onClick={() => setViewContract(true)} className="w-full"><Eye /> Abrir contrato</Button>
+                              {waContract && contract.status !== "assinado" ? (
+                                <Button asChild className="w-full bg-success text-white hover:brightness-110 [background-image:none]">
+                                  <a href={waContract} target="_blank" rel="noreferrer"><MessageCircle /> Enviar pelo WhatsApp</a>
+                                </Button>
+                              ) : (
+                                <Button variant="outline" onClick={copyLink} className="w-full"><Copy /> Copiar link</Button>
+                              )}
+                              {contract.status !== "assinado" && <Button variant="ghost" onClick={copyLink} className="w-full sm:col-span-2"><Copy /> Copiar link para assinatura</Button>}
+                            </div>
+                          </>
+                        ) : r.status !== "cancelada" ? (
+                          <Button onClick={makeContract} disabled={busy === "contract"} className="w-full">
+                            {busy === "contract" ? <Loader2 className="animate-spin" /> : <FilePlus2 />} Gerar contrato do modelo
+                          </Button>
+                        ) : (
+                          <p className="text-[14px] text-muted-foreground">Reserva cancelada.</p>
+                        )}
+                      </section>
+                    )}
+
+                    {tab === "pagamentos" && (
+                      <div className="space-y-4">
+                        {pending.length > 0 && (
+                          <section className="rounded-2xl border border-warning/35 bg-warning/[0.07] p-4">
+                            <p className="mb-3 flex items-center gap-2 font-bold text-warning"><ReceiptIcon className="h-4 w-4" /> Comprovante para conferir</p>
+                            <div className="space-y-3">
+                              {pending.map((x) => {
+                                const fallback = r.paid_total > 0 ? r.remaining : deposit;
+                                const suggested = x.ai_amount != null && x.ai_status !== "ilegivel" ? x.ai_amount : fallback;
+                                const isReading = reading === x.id || x.ai_status === "lendo";
+                                return (
+                                  <div key={x.id} className="rounded-2xl bg-surface p-3 shadow-card">
+                                    <div className="flex items-center gap-3">
+                                      <ReceiptThumb r={x} onOpen={(url, mime) => setPreview({ url, mime })} />
+                                      <div className="min-w-0 flex-1 text-[13px]">
+                                        <p className="font-semibold">{x.source === "cliente" ? "Enviado pelo cliente" : "Enviado pelo painel"}</p>
+                                        <p className="text-muted-foreground">{new Date(x.created_at).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}</p>
+                                        <div className="mt-1"><ReceiptAiBadge r={x} reading={reading === x.id} /></div>
+                                      </div>
+                                    </div>
+                                    <ReceiptAiDetails r={x} />
+                                    <div className="mt-3 flex flex-wrap items-center gap-2">
+                                      <Button
+                                        size="sm"
+                                        onClick={() => setPayPreset({
+                                          reservationId: r.id, suggested, kind: r.paid_total > 0 ? "restante" : "sinal",
+                                          receiptId: x.id, receiptPath: x.path, paidAt: x.ai_paid_at ? x.ai_paid_at.slice(0, 10) : null,
+                                          method: x.ai_data?.tipo === "transferencia" ? "transferencia" : "pix",
+                                        })}
+                                      >
+                                        <Check /> Confirmar{suggested ? ` ${brl(suggested)}` : ""}
+                                      </Button>
+                                      <Button size="sm" variant="outline" onClick={() => read(x.id)} disabled={isReading}>
+                                        {isReading ? <Loader2 className="animate-spin" /> : <ScanText />} {x.ai_status && x.ai_status !== "lendo" ? "Ler de novo" : "Ler com IA"}
+                                      </Button>
+                                      <button onClick={() => refuse(x.id)} disabled={busy === "rec-" + x.id} className="ml-auto inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold text-muted-foreground hover:bg-destructive/10 hover:text-destructive" aria-label="Recusar comprovante">
+                                        {busy === "rec-" + x.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <X className="h-4 w-4" />} Recusar
+                                      </button>
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                            <p className="mt-3 text-[12px] text-muted-foreground">A IA confere recebedor, valor, data e se o mesmo Pix já foi usado. Quem confirma é você.</p>
+                          </section>
+                        )}
+
+                        {extras?.depositMethod === "dinheiro" && r.payment_status === "pendente" && r.status !== "cancelada" && (
+                          <p className="flex items-center gap-2 rounded-2xl border border-gold/30 bg-gold/[0.08] px-4 py-2.5 text-[13px] font-medium">
+                            <Banknote className="h-4 w-4 shrink-0 text-gold-soft" /> O cliente escolheu pagar o sinal em dinheiro. Registre quando receber.
+                          </p>
+                        )}
+
+                        <div className="card divide-y divide-border">
+                          {(extras?.payments ?? []).map((p) => (
+                            <div key={p.id} className="flex items-center gap-3 px-4 py-3">
+                              <ToneIcon icon={p.method === "dinheiro" ? Banknote : Wallet} tone="success" size="sm" />
+                              <div className="min-w-0 flex-1">
+                                <p className="tabular font-semibold">{brl(p.amount)} <span className="font-normal text-muted-foreground">· {KIND[p.kind]}</span></p>
+                                <p className="text-[12.5px] text-muted-foreground">{dateBR(p.paid_at)} · {METHOD[p.method]}</p>
+                              </div>
+                              {p.receipt_path && (
+                                <IconAction icon={ImageIcon} label="Ver comprovante" onClick={async () => { const u = await receiptUrl(p.receipt_path!); if (u) setPreview({ url: u, mime: p.receipt_path!.endsWith(".pdf") ? "application/pdf" : "image" }); }} />
+                              )}
+                              <IconAction icon={busy === "pay-" + p.id ? Loader2 : Trash2} label="Remover pagamento" tone="danger" onClick={() => removePayment(p.id)} disabled={busy === "pay-" + p.id} />
+                            </div>
+                          ))}
+                          {(extras?.payments ?? []).length === 0 && (
+                            <p className="px-4 py-5 text-center text-[14px] text-muted-foreground">
+                              {r.payment_status === "nao_informado" ? "Pagamento não informado (reserva importada)." : "Nenhum pagamento registrado."}
+                            </p>
+                          )}
+                        </div>
+                        {r.status !== "cancelada" && (
+                          <Button
+                            variant="outline"
+                            className="w-full"
+                            onClick={() => setPayPreset({ reservationId: r.id, suggested: r.paid_total > 0 ? r.remaining : deposit, kind: r.paid_total > 0 ? "restante" : "sinal" })}
+                          >
+                            <Plus /> Registrar pagamento
                           </Button>
                         )}
-                        <Button variant="ghost" onClick={copyLink} className="w-full sm:col-span-2"><Copy /> Copiar link para assinatura</Button>
-                      </>
-                    ) : (
-                      <Button variant="outline" onClick={copyLink} className="w-full"><Copy /> Copiar link</Button>
+                      </div>
                     )}
                   </div>
-                ) : r.status !== "cancelada" ? (
-                  <Button onClick={makeContract} disabled={busy === "contract"} variant="outline" className="w-full">
-                    {busy === "contract" ? <Loader2 className="animate-spin" /> : <FilePlus2 />} Gerar contrato do modelo
-                  </Button>
-                ) : (
-                  <p className="text-[14px] text-muted-foreground">Reserva cancelada.</p>
-                )}
-              </section>
+                </div>
 
-              {/* Comprovantes para conferir */}
-              {pending.length > 0 && (
-                <section className="rounded-2xl border border-warning/35 bg-warning/[0.07] p-4">
-                  <p className="mb-3 flex items-center gap-2 font-bold text-warning"><ReceiptIcon className="h-4 w-4" /> Comprovante para conferir</p>
-                  <div className="space-y-3">
-                    {pending.map((x) => {
-                      const fallback = r.paid_total > 0 ? r.remaining : deposit;
-                      const suggested = x.ai_amount != null && x.ai_status !== "ilegivel" ? x.ai_amount : fallback;
-                      const isReading = reading === x.id || x.ai_status === "lendo";
-                      return (
-                        <div key={x.id} className="rounded-2xl bg-background/50 p-3">
-                          <div className="flex items-center gap-3">
-                            <ReceiptThumb r={x} onOpen={(url, mime) => setPreview({ url, mime })} />
-                            <div className="min-w-0 flex-1 text-[13px]">
-                              <p className="font-semibold">{x.source === "cliente" ? "Enviado pelo cliente" : "Enviado pelo painel"}</p>
-                              <p className="text-muted-foreground">{new Date(x.created_at).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}</p>
-                              <div className="mt-1"><ReceiptAiBadge r={x} reading={reading === x.id} /></div>
-                            </div>
-                          </div>
-                          <ReceiptAiDetails r={x} />
-                          <div className="mt-3 flex flex-wrap items-center gap-2">
-                            <Button
-                              size="sm"
-                              onClick={() => setPayPreset({
-                                reservationId: r.id, suggested, kind: r.paid_total > 0 ? "restante" : "sinal",
-                                receiptId: x.id, receiptPath: x.path, paidAt: x.ai_paid_at ? x.ai_paid_at.slice(0, 10) : null,
-                                method: x.ai_data?.tipo === "transferencia" ? "transferencia" : "pix",
-                              })}
-                            >
-                              Confirmar{suggested ? ` ${brl(suggested)}` : ""}
-                            </Button>
-                            <Button size="sm" variant="outline" onClick={() => read(x.id)} disabled={isReading}>
-                              {isReading ? <Loader2 className="animate-spin" /> : <ScanText />} {x.ai_status && x.ai_status !== "lendo" ? "Ler de novo" : "Ler com IA"}
-                            </Button>
-                            <button onClick={() => refuse(x.id)} disabled={busy === "rec-" + x.id} className="ml-auto inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold text-muted-foreground hover:bg-destructive/10 hover:text-destructive" aria-label="Recusar comprovante">
-                              {busy === "rec-" + x.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <X className="h-4 w-4" />} Recusar
-                            </button>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                  <p className="mt-3 text-[12px] text-muted-foreground">A IA lê o comprovante e confere recebedor, valor, data e se o mesmo Pix já foi usado. Quem confirma é você.</p>
-                </section>
-              )}
-
-              {/* Pagamentos */}
-              <section>
-                <div className="mb-2 flex items-center justify-between">
-                  <p className="label">Pagamentos</p>
+                {/* ── Ações ──────────────────────────────────────────────── */}
+                <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4">
                   {r.status !== "cancelada" && (
-                    <button
-                      onClick={() => setPayPreset({ reservationId: r.id, suggested: r.paid_total > 0 ? r.remaining : deposit, kind: r.paid_total > 0 ? "restante" : "sinal" })}
-                      className="inline-flex items-center gap-1 text-[14px] font-semibold text-gold-soft"
-                    >
-                      <Plus className="h-4 w-4" /> Registrar
-                    </button>
+                    <>
+                      <Button variant="outline" onClick={() => setEditOpen(true)}><Pencil /> Editar / reagendar</Button>
+                      {!contract && <Button variant="outline" onClick={makeContract} disabled={busy === "contract"}>{busy === "contract" ? <Loader2 className="animate-spin" /> : <FilePlus2 />} Gerar contrato</Button>}
+                      <Button variant="ghost" onClick={() => { setCancelReason(""); setCancelOpen(true); }} className="text-destructive hover:bg-destructive/10"><Ban /> Cancelar reserva</Button>
+                    </>
                   )}
+                  <button
+                    onClick={() => setDelTarget({ id: r.id, clientName: r.client_name, eventDate: r.event_date, eventDateEnd: r.event_date_end, contractNumber: contract?.number ?? null, paidTotal: Number(r.paid_total) || 0 })}
+                    className="ml-auto inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+                  >
+                    <Trash2 className="h-4 w-4" /> Excluir permanentemente
+                  </button>
                 </div>
-                {extras?.depositMethod === "dinheiro" && r.payment_status === "pendente" && r.status !== "cancelada" && (
-                  <p className="mb-2 flex items-center gap-2 rounded-2xl border border-gold/30 bg-gold/[0.08] px-4 py-2.5 text-[13px] font-medium">
-                    <Banknote className="h-4 w-4 shrink-0 text-gold-soft" /> O cliente escolheu pagar o sinal em dinheiro. Registre quando receber.
-                  </p>
-                )}
-                <div className="space-y-2">
-                  {(extras?.payments ?? []).map((p) => (
-                    <div key={p.id} className="surface flex items-center gap-3 rounded-2xl px-4 py-2.5">
-                      <div className="min-w-0 flex-1">
-                        <p className="tabular font-semibold">{brl(p.amount)} <span className="font-normal text-muted-foreground">· {KIND[p.kind]}</span></p>
-                        <p className="text-[13px] text-muted-foreground">{dateBR(p.paid_at)} · {METHOD[p.method]}</p>
-                      </div>
-                      {p.receipt_path && (
-                        <button onClick={async () => { const u = await receiptUrl(p.receipt_path!); if (u) setPreview({ url: u, mime: p.receipt_path!.endsWith(".pdf") ? "application/pdf" : "image" }); }} className="grid h-9 w-9 place-items-center rounded-full hover:bg-tint/[0.06]" aria-label="Ver comprovante">
-                          <ImageIcon className="h-4 w-4 text-gold-soft" />
-                        </button>
-                      )}
-                      <button onClick={() => removePayment(p.id)} disabled={busy === "pay-" + p.id} className="grid h-9 w-9 place-items-center rounded-full text-muted-foreground hover:bg-destructive/10 hover:text-destructive" aria-label="Remover pagamento">
-                        {busy === "pay-" + p.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
-                      </button>
-                    </div>
-                  ))}
-                  {(extras?.payments ?? []).length === 0 && (
-                    <p className="text-[14px] text-muted-foreground">
-                      {r.payment_status === "nao_informado" ? "Pagamento não informado (reserva importada)." : "Nenhum pagamento registrado."}
-                    </p>
-                  )}
-                </div>
-              </section>
-
-              {r.status !== "cancelada" && (
-                <div className="grid grid-cols-2 gap-2 pt-1">
-                  <Button variant="outline" onClick={() => setEditOpen(true)}><Pencil /> Editar</Button>
-                  <Button variant="ghost" onClick={() => { setCancelReason(""); setCancelOpen(true); }} className="text-destructive hover:bg-destructive/10"><Ban /> Cancelar reserva</Button>
-                </div>
-              )}
-              <button
-                onClick={() => setDelTarget({ id: r.id, clientName: r.client_name, eventDate: r.event_date, eventDateEnd: r.event_date_end, contractNumber: contract?.number ?? null, paidTotal: Number(r.paid_total) || 0 })}
-                className="mx-auto flex items-center gap-1.5 pt-1 text-[13px] font-semibold text-muted-foreground transition-colors hover:text-destructive"
-              >
-                <Trash2 className="h-3.5 w-3.5" /> Excluir reserva e contrato permanentemente
-              </button>
+              </div>
             </>
           )}
         </DialogContent>

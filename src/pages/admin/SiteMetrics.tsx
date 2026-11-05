@@ -12,6 +12,7 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { siteUrl } from "@/data/actions";
 import { brl } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { KpiCard, Panel } from "@/components/kit";
 
 /* ─────────────────────────── Dados ─────────────────────────── */
 
@@ -63,35 +64,14 @@ const n = (v: number | undefined) => (v ?? 0).toLocaleString("pt-BR");
 
 /* ─────────────────────────── Peças ─────────────────────────── */
 
-function Card({ icon: Icon, title, subtitle, children, className, right }: {
+function Card({ icon, title, subtitle, children, className, right }: {
   icon: LucideIcon; title: string; subtitle?: string; children: React.ReactNode; className?: string; right?: React.ReactNode;
 }) {
-  return (
-    <section className={cn("glass rounded-[26px] p-5 sm:p-6", className)}>
-      <div className="mb-4 flex items-start gap-3">
-        <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gold/10 text-gold-soft"><Icon className="h-[18px] w-[18px]" strokeWidth={1.7} /></div>
-        <div className="min-w-0 flex-1">
-          <h2 className="text-[17px] font-bold tracking-tight">{title}</h2>
-          {subtitle && <p className="text-[13px] text-muted-foreground">{subtitle}</p>}
-        </div>
-        {right}
-      </div>
-      {children}
-    </section>
-  );
+  return <Panel icon={icon} title={title} subtitle={subtitle} action={right} className={className}>{children}</Panel>;
 }
 
-function Kpi({ icon: Icon, label, value, hint, tone }: { icon: LucideIcon; label: string; value: React.ReactNode; hint?: React.ReactNode; tone?: "gold" | "ok" }) {
-  return (
-    <div className="surface rounded-[22px] p-4">
-      <div className="flex items-center gap-2">
-        <span className="grid h-8 w-8 place-items-center rounded-full bg-tint/[0.06] text-gold-soft"><Icon className="h-4 w-4" strokeWidth={1.7} /></span>
-        <span className="text-[13px] font-semibold text-muted-foreground">{label}</span>
-      </div>
-      <div className={cn("tabular mt-3 text-[28px] font-bold leading-none tracking-tight", tone === "gold" ? "text-gold-soft" : tone === "ok" ? "text-success" : "text-foreground")}>{value}</div>
-      {hint && <div className="mt-1.5 text-[12px] text-muted-foreground">{hint}</div>}
-    </div>
-  );
+function Kpi({ icon, label, value, hint, tone }: { icon: LucideIcon; label: string; value: React.ReactNode; hint?: React.ReactNode; tone?: "gold" | "ok" }) {
+  return <KpiCard icon={icon} label={label} value={<span className={tone === "gold" ? "text-gold-soft" : tone === "ok" ? "text-success" : ""}>{value}</span>} hint={hint} tone={tone === "ok" ? "success" : tone === "gold" ? "gold" : "espresso"} />;
 }
 
 function Bar({ value, max, className }: { value: number; max: number; className?: string }) {
@@ -409,14 +389,14 @@ export default function SiteMetrics() {
   const k = m?.kpis;
 
   const switcher = (
-    <div className="glass inline-flex rounded-full p-1">
+    <div className="inline-flex rounded-full border border-border bg-surface p-1 shadow-card">
       {PERIODS.map((p) => (
         <button
           key={p.id}
           onClick={() => setPeriod(p.id)}
-          className={cn("relative h-9 rounded-full px-3.5 text-[14px] font-semibold transition-colors sm:px-4", period === p.id ? "text-ink" : "text-foreground/70 hover:text-foreground")}
+          className={cn("relative h-9 rounded-full px-3.5 text-[14px] font-semibold transition-colors sm:px-4", period === p.id ? "text-espresso-fg dark:text-ink" : "text-foreground/70 hover:text-foreground")}
         >
-          {period === p.id && <motion.span layoutId="metrics-period" className="glass-gold absolute inset-0 rounded-full" transition={{ type: "spring", stiffness: 500, damping: 38 }} />}
+          {period === p.id && <motion.span layoutId="metrics-period" className="absolute inset-0 rounded-full bg-espresso dark:bg-gold" transition={{ type: "spring", stiffness: 500, damping: 38 }} />}
           <span className="relative">{p.label}</span>
         </button>
       ))}
@@ -427,6 +407,8 @@ export default function SiteMetrics() {
     <>
       <PageHeader
         title="Métricas do site"
+        icon={TrendingUp}
+        tone="plum"
         subtitle={<span className="inline-flex items-center gap-2">Visitas, funil da reserva e de onde vem cada pessoa{isFetching && !isLoading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}</span>}
         actions={switcher}
       />
@@ -436,7 +418,7 @@ export default function SiteMetrics() {
           {Array.from({ length: 8 }, (_, i) => <div key={i} className="surface h-[118px] animate-pulse rounded-[22px]" />)}
         </div>
       ) : isError || !m || !k ? (
-        <div className="glass rounded-[26px] p-6 text-center text-muted-foreground">Não foi possível carregar as métricas. Tente de novo em instantes.</div>
+        <div className="card p-6 text-center text-muted-foreground">Não foi possível carregar as métricas. Tente de novo em instantes.</div>
       ) : (
         <div className="space-y-3">
           {k.visitantes === 0 && (
