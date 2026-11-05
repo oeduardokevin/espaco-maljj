@@ -14,7 +14,7 @@ const json = (body: unknown, status = 200) =>
 
 const MODEL = Deno.env.get("OPENAI_MODEL") || "gpt-4o-mini";
 const onlyDigits = (s: unknown) => String(s ?? "").replace(/\D/g, "");
-const norm = (s: unknown) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const norm = (s: unknown) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 const PROMPT = `Você confere comprovantes de pagamento brasileiros (Pix, TED, depósito) para um espaço de festas.
@@ -22,7 +22,9 @@ Leia a imagem ou o PDF e devolva só o que estiver escrito no comprovante. Não 
 - valor: número em reais (ex.: 162.5).
 - data: AAAA-MM-DD da transação; hora: HH:MM.
 - status_transacao: "concluida" se o pagamento foi realizado/efetivado; "agendada" se é um agendamento; "pendente" se está em processamento; "nao_informado" se não diz.
-- recebedor_documento: CPF/CNPJ do recebedor como aparece (pode estar mascarado com *).
+- recebedor_nome: nome da pessoa ou empresa que RECEBEU o dinheiro (destinatário/favorecido). Nunca coloque aqui o nome do banco ou da instituição de pagamento.
+- recebedor_banco: a instituição/banco do recebedor (ex.: Banco Inter, Nubank).
+- recebedor_documento: CPF/CNPJ do recebedor (do favorecido, não do banco) como aparece (pode estar mascarado com *).
 - recebedor_chave: a chave Pix do recebedor, se aparecer.
 - id_transacao: o ID/código de autenticação (no Pix, o "ID da transação" que costuma começar com E).
 - eh_comprovante: false se a imagem não for um comprovante de pagamento.
@@ -117,7 +119,7 @@ Deno.serve(async (req) => {
   try {
     // Dados para conferir
     const [{ data: res }, { data: st }] = await Promise.all([
-      admin.from("reservation_overview").select("id, created_at, total_value, deposit_percent, paid_total, status").eq("id", rc.reservation_id).single(),
+      admin.from("reservation_overview").select("id, created_at, total_value, deposit_percent, paid_total, status, source").eq("id", rc.reservation_id).single(),
       admin.from("settings").select("pix_key, pix_holder, receipt_auto_confirm").eq("id", 1).single(),
     ]);
     if (!res || !st) throw new Error("Reserva ou configurações não encontradas.");
@@ -188,10 +190,16 @@ Deno.serve(async (req) => {
 
       // Data
       if (x.data && /^\d{4}-\d{2}-\d{2}$/.test(x.data)) {
-        const paid = new Date(`${x.data}T12:00:00-03:00`).getTime();
+        // Reserva feita pelo site: o Pix do sinal só aparece depois que ela existe, então pagamento antes disso é suspeito.
         const created = new Date(res.created_at).getTime();
-        if (paid < created - 36 * 3600_000) flag(`Data do pagamento (${x.data.split("-").reverse().join("/")}) é anterior à reserva.`);
-        if (paid > Date.now() + 36 * 3600_000) flag("Data do pagamento está no futuro.");
+        const createdDay = new Date(created - 3 * 3600_000).toISOString().slice(0, 10); // dia em Brasília
+        const hasTime = !!x.hora && /^\d{2}:\d{2}$/.test(x.hora);
+        const paid = new Date(`${x.data}T${hasTime ? x.hora : "12:00"}:00-03:00`).getTime();
+        const dataBR = x.data.split("-").reverse().join("/");
+        if (res.source === "site" && (hasTime ? paid < created - 30 * 60_000 : x.data < createdDay)) {
+          flag(`Pagamento feito antes da reserva existir (${dataBR}${hasTime ? " às " + x.hora : ""}).`);
+        }
+        if (paid > Date.now() + 2 * 3600_000) flag("Data do pagamento está no futuro.");
       } else {
         notes.push("Data do pagamento não aparece.");
       }
