@@ -1,8 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle, Ban, Banknote, Copy, Eye, FilePlus2, FileSignature, Gift, Image as ImageIcon, Loader2, MessageCircle,
-  Pencil, Phone, Plus, Receipt as ReceiptIcon, Trash2, X,
+  Pencil, Phone, Plus, Receipt as ReceiptIcon, ScanText, Trash2, X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -11,7 +11,8 @@ import { ContractStatusBadge, ContractViewer } from "@/components/contract/Contr
 import { PaymentDialog, type PaymentPreset } from "./PaymentDialog";
 import { ReservationForm } from "./ReservationForm";
 import { fetchReservationById, useReservationExtras } from "@/data/queries";
-import { cancelReservation, contractLink, dbError, deletePayment, generateContract, receiptUrl, rejectReceipt } from "@/data/actions";
+import { cancelReservation, contractLink, dbError, deletePayment, generateContract, readReceipt, receiptUrl, rejectReceipt } from "@/data/actions";
+import { ReceiptAiBadge, ReceiptAiDetails } from "./ReceiptAi";
 import {
   KIND_LABEL, PAYMENT_SHORT, PAYMENT_TONE, brl, dateBR, dateLong, firstWord, formatPhone, timeSlotLabel, waLink,
 } from "@/lib/format";
@@ -50,6 +51,8 @@ export function ReservationSheet({ reservationId, onClose }: { reservationId: st
   const [cancelReason, setCancelReason] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [preview, setPreview] = useState<{ url: string; mime: string | null } | null>(null);
+  const [reading, setReading] = useState<string | null>(null);
+  const autoRead = useRef(new Set<string>());
 
   useEffect(() => { if (!reservationId) { setViewContract(false); setPreview(null); } }, [reservationId]);
 
@@ -90,12 +93,41 @@ export function ReservationSheet({ reservationId, onClose }: { reservationId: st
     finally { setBusy(null); }
   }
 
+  async function read(id: string, silent = false) {
+    setReading(id);
+    try {
+      const res = await readReceipt(id);
+      await refresh();
+      if (!silent) {
+        if (res.error === "sem_chave") toast.error("Configure a chave da OpenAI para ler comprovantes.");
+        else if (res.status === "confere") toast.success("Comprovante conferido pela IA.");
+        else if (res.status === "divergente") toast.warning("A IA encontrou pontos para conferir.");
+        else if (res.status === "ilegivel") toast("A IA não conseguiu ler este comprovante.");
+        else if (res.status === "erro") toast.error(res.error || "Não foi possível ler o comprovante.");
+      }
+    } catch (e) {
+      if (!silent) toast.error(dbError(e));
+    } finally {
+      setReading(null);
+    }
+  }
+
   async function refuse(id: string) {
     setBusy("rec-" + id);
     try { await rejectReceipt(id, "Recusado na conferência"); await refresh(); toast.success("Comprovante recusado."); }
     catch (e) { toast.error(dbError(e)); }
     finally { setBusy(null); }
   }
+
+  useEffect(() => {
+    for (const x of extras?.receipts ?? []) {
+      if (x.status === "pendente" && !x.ai_status && !autoRead.current.has(x.id)) {
+        autoRead.current.add(x.id);
+        read(x.id, true);
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [extras?.receipts]);
 
   const wa = r ? waLink(r.client_phone) : null;
   const waContract = r && contract
@@ -194,24 +226,45 @@ export function ReservationSheet({ reservationId, onClose }: { reservationId: st
               {pending.length > 0 && (
                 <section className="rounded-2xl border border-warning/35 bg-warning/[0.07] p-4">
                   <p className="mb-3 flex items-center gap-2 font-bold text-warning"><ReceiptIcon className="h-4 w-4" /> Comprovante para conferir</p>
-                  <div className="space-y-2">
-                    {pending.map((x) => (
-                      <div key={x.id} className="flex items-center gap-3">
-                        <ReceiptThumb r={x} onOpen={(url, mime) => setPreview({ url, mime })} />
-                        <div className="min-w-0 flex-1 text-[13px]">
-                          <p className="font-semibold">Enviado pelo cliente</p>
-                          <p className="text-muted-foreground">{new Date(x.created_at).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}</p>
+                  <div className="space-y-3">
+                    {pending.map((x) => {
+                      const fallback = r.paid_total > 0 ? r.remaining : deposit;
+                      const suggested = x.ai_amount != null && x.ai_status !== "ilegivel" ? x.ai_amount : fallback;
+                      const isReading = reading === x.id || x.ai_status === "lendo";
+                      return (
+                        <div key={x.id} className="rounded-2xl bg-background/50 p-3">
+                          <div className="flex items-center gap-3">
+                            <ReceiptThumb r={x} onOpen={(url, mime) => setPreview({ url, mime })} />
+                            <div className="min-w-0 flex-1 text-[13px]">
+                              <p className="font-semibold">{x.source === "cliente" ? "Enviado pelo cliente" : "Enviado pelo painel"}</p>
+                              <p className="text-muted-foreground">{new Date(x.created_at).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}</p>
+                              <div className="mt-1"><ReceiptAiBadge r={x} reading={reading === x.id} /></div>
+                            </div>
+                          </div>
+                          <ReceiptAiDetails r={x} />
+                          <div className="mt-3 flex flex-wrap items-center gap-2">
+                            <Button
+                              size="sm"
+                              onClick={() => setPayPreset({
+                                reservationId: r.id, suggested, kind: r.paid_total > 0 ? "restante" : "sinal",
+                                receiptId: x.id, receiptPath: x.path, paidAt: x.ai_paid_at ? x.ai_paid_at.slice(0, 10) : null,
+                                method: x.ai_data?.tipo === "transferencia" ? "transferencia" : "pix",
+                              })}
+                            >
+                              Confirmar{suggested ? ` ${brl(suggested)}` : ""}
+                            </Button>
+                            <Button size="sm" variant="outline" onClick={() => read(x.id)} disabled={isReading}>
+                              {isReading ? <Loader2 className="animate-spin" /> : <ScanText />} {x.ai_status && x.ai_status !== "lendo" ? "Ler de novo" : "Ler com IA"}
+                            </Button>
+                            <button onClick={() => refuse(x.id)} disabled={busy === "rec-" + x.id} className="ml-auto inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold text-muted-foreground hover:bg-destructive/10 hover:text-destructive" aria-label="Recusar comprovante">
+                              {busy === "rec-" + x.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <X className="h-4 w-4" />} Recusar
+                            </button>
+                          </div>
                         </div>
-                        <Button size="sm" onClick={() => setPayPreset({ reservationId: r.id, suggested: r.paid_total > 0 ? r.remaining : deposit, kind: r.paid_total > 0 ? "restante" : "sinal", receiptId: x.id, receiptPath: x.path })}>
-                          Confirmar
-                        </Button>
-                        <button onClick={() => refuse(x.id)} disabled={busy === "rec-" + x.id} className="grid h-9 w-9 place-items-center rounded-full text-muted-foreground hover:bg-destructive/10 hover:text-destructive" aria-label="Recusar comprovante">
-                          {busy === "rec-" + x.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <X className="h-4 w-4" />}
-                        </button>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
-                  <p className="mt-3 text-[12px] text-muted-foreground">A leitura automática do comprovante (banco, valor, chave Pix) entra na próxima etapa.</p>
+                  <p className="mt-3 text-[12px] text-muted-foreground">A IA lê o comprovante e confere recebedor, valor, data e se o mesmo Pix já foi usado. Quem confirma é você.</p>
                 </section>
               )}
 

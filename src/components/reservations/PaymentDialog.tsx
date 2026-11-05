@@ -15,6 +15,9 @@ export interface PaymentPreset {
   kind?: "sinal" | "restante" | "parcial" | "outro";
   receiptId?: string | null;
   receiptPath?: string | null;
+  /** Data e forma lidas do comprovante (IA), quando houver. */
+  paidAt?: string | null;
+  method?: string;
 }
 
 const KINDS = [
@@ -44,7 +47,7 @@ export function PaymentDialog({ preset, onClose, onSaved }: { preset: PaymentPre
     if (!preset) return;
     setAmount(preset.suggested ? moneyInput(preset.suggested) : "");
     setKind(preset.kind ?? "sinal");
-    setDate(todayISO()); setMethod("pix"); setNotes(""); setFile(null);
+    setDate(preset.paidAt ?? todayISO()); setMethod(preset.method ?? "pix"); setNotes(""); setFile(null);
   }, [preset]);
 
   async function save() {

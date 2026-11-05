@@ -1,1 +1,8 @@
 project_id = "butcixwangycikwsilvb"
+
+# Funções chamadas pelo site (chave publicável não é JWT) — cada uma confere a permissão por dentro.
+[functions.ler-comprovante]
+verify_jwt = false
+
+[functions.importar-modelo]
+verify_jwt = false

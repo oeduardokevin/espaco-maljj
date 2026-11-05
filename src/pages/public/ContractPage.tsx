@@ -15,6 +15,7 @@ import { ContractBody } from "@/components/contract/ContractBody";
 import { SignaturePad, type SignaturePadHandle } from "@/components/SignaturePad";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { readReceipt } from "@/data/actions";
 import { downloadContractPdf } from "@/lib/contractPdf";
 import { pixPayload } from "@/lib/pix";
 import { brl, dateBR, dateLong, timeSlotLabel } from "@/lib/format";
@@ -144,6 +145,7 @@ export default function ContractPage() {
   const [method, setMethod] = useState<"pix" | "dinheiro" | null>(null);
   const [methodInit, setMethodInit] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [checking, setChecking] = useState(false);
   const [qr, setQr] = useState<string | null>(null);
   const [pdfBusy, setPdfBusy] = useState(false);
   const [fullOpen, setFullOpen] = useState(false);
@@ -233,10 +235,22 @@ export default function ContractPage() {
     const path = `${token}/${Date.now()}.${ext}`;
     const up = await supabase.storage.from("comprovantes").upload(path, file, { contentType: file.type || undefined });
     if (up.error) { setUploading(false); return toast.error("Não foi possível enviar. Tente uma foto ou PDF."); }
-    const { error } = await supabase.rpc("public_register_receipt", { p_token: token, p_path: path, p_mime: file.type, p_size: file.size });
-    setUploading(false);
-    if (error) return toast.error(error.message);
-    toast.success("Comprovante enviado!");
+    const { data: reg, error } = await supabase.rpc("public_register_receipt", { p_token: token, p_path: path, p_mime: file.type, p_size: file.size });
+    if (error) { setUploading(false); return toast.error(error.message); }
+    // Leitura automática do comprovante (IA). Se falhar, o espaço confere manualmente.
+    setChecking(true);
+    try {
+      const id = (reg as { id?: string } | null)?.id;
+      const res = id ? await readReceipt(id, token) : null;
+      if (res?.auto_confirmed) toast.success("Pagamento conferido e sinal confirmado!");
+      else if (res?.status === "confere") toast.success("Comprovante conferido! O espaço confirma em instantes.");
+      else toast.success("Comprovante enviado! Vamos conferir e confirmar.");
+    } catch {
+      toast.success("Comprovante enviado! Vamos conferir e confirmar.");
+    } finally {
+      setChecking(false);
+      setUploading(false);
+    }
     refetch();
   }
 
@@ -479,7 +493,7 @@ export default function ContractPage() {
                     <p className="mb-2.5 text-center text-[13px] text-muted-foreground">Depois de pagar, envie o comprovante para confirmarmos.</p>
                     <label className={cn("flex cursor-pointer items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-gold/50 px-4 py-5 text-[15px] font-semibold text-gold-soft duration-200 hover:bg-gold/[0.06]", uploading && "pointer-events-none opacity-60")}>
                       {uploading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Upload className="h-5 w-5" />}
-                      {uploading ? "Enviando…" : "Já paguei · enviar comprovante"}
+                      {checking ? "Conferindo o comprovante…" : uploading ? "Enviando…" : "Já paguei · enviar comprovante"}
                       <input type="file" accept="image/*,application/pdf" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) upload(f); e.target.value = ""; }} />
                     </label>
                   </div>

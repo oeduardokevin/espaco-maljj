@@ -9,7 +9,8 @@ import { ReservationSheet } from "@/components/reservations/ReservationSheet";
 import { ReservationForm } from "@/components/reservations/ReservationForm";
 import { useContracts, usePendingReceipts } from "@/data/queries";
 import { capVariants } from "@/lib/listMotion";
-import { dateBR } from "@/lib/format";
+import { brl, dateBR } from "@/lib/format";
+import { ReceiptAiBadge } from "@/components/reservations/ReceiptAi";
 import { cn } from "@/lib/utils";
 import type { ContractStatus } from "@/lib/types";
 
@@ -65,6 +66,10 @@ export default function Contracts() {
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-semibold">{r.reservation?.client?.name}</p>
                   <p className="text-[13px] text-muted-foreground">Evento em {r.reservation ? dateBR(r.reservation.event_date) : "—"} · enviado {new Date(r.created_at).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}</p>
+                </div>
+                <div className="flex shrink-0 flex-col items-end gap-1">
+                  <ReceiptAiBadge r={r} />
+                  {r.ai_amount != null && <span className="tabular text-[13px] font-bold">{brl(r.ai_amount)}</span>}
                 </div>
                 <ChevronRight className="h-4 w-4 text-muted-foreground" />
               </button>

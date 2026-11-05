@@ -20,6 +20,15 @@ const EXAMPLE: Record<string, string> = {
   PIX_TITULAR: "Espaço Maljj LTDA", PIX_BANCO: "Banco Inter", DATA_ASSINATURA: "4 de novembro de 2026",
 };
 
+function fileToBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const fr = new FileReader();
+    fr.onload = () => resolve(String(fr.result).split(",")[1] ?? "");
+    fr.onerror = () => reject(fr.error);
+    fr.readAsDataURL(file);
+  });
+}
+
 /** Converte o texto de um .docx para a marcação do modelo (títulos em caixa alta viram cláusulas). */
 function docxTextToTemplate(raw: string) {
   return raw
@@ -63,12 +72,26 @@ export function ContractTemplateSettings() {
         setBody(docxTextToTemplate(value));
       } else if (/\.(txt|md)$/i.test(file.name)) {
         setBody(docxTextToTemplate(await file.text()));
+      } else if (/\.pdf$/i.test(file.name) || file.type === "application/pdf") {
+        if (file.size > 8 * 1024 * 1024) { toast.error("PDF muito grande (máximo 8 MB)."); return; }
+        const b64 = await fileToBase64(file);
+        const { data, error } = await supabase.functions.invoke("importar-modelo", { body: { file_base64: b64, mime: "application/pdf" } });
+        const msg = (data as { error?: string } | null)?.error;
+        if (error || msg || !(data as { body?: string })?.body) {
+          let detail = msg;
+          if (!detail && error && "context" in error) {
+            try { detail = (await (error as { context: Response }).context.json()).error; } catch { /* sem detalhe */ }
+          }
+          toast.error(detail || "Não foi possível ler o PDF.");
+          return;
+        }
+        setBody((data as { body: string }).body);
       } else {
-        toast.error("Por enquanto, importe em Word (.docx) ou texto (.txt). PDF entra com a leitura por IA.");
+        toast.error("Importe em PDF, Word (.docx) ou texto (.txt).");
         return;
       }
       setMode("editar");
-      toast.success("Modelo importado. Revise, coloque as variáveis e salve.");
+      toast.success("Modelo importado. Revise o texto e as variáveis e salve.");
     } catch {
       toast.error("Não foi possível ler o arquivo.");
     } finally {
@@ -109,8 +132,8 @@ export function ContractTemplateSettings() {
             ))}
           </div>
           <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-full px-4 text-[14px] font-semibold text-gold-soft hover:bg-tint/[0.05]">
-            {importing ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileUp className="h-4 w-4" />} Importar modelo (.docx)
-            <input type="file" accept=".docx,.txt,.md" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) importFile(f); e.target.value = ""; }} />
+            {importing ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileUp className="h-4 w-4" />} {importing ? "Lendo o arquivo…" : "Importar modelo (PDF ou Word)"}
+            <input type="file" accept=".pdf,.docx,.txt,.md" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) importFile(f); e.target.value = ""; }} />
           </label>
           {dirty && (
             <button onClick={() => setBody(tpl!.body)} className="inline-flex h-10 items-center gap-2 rounded-full px-3 text-[14px] text-muted-foreground hover:bg-tint/[0.05]">

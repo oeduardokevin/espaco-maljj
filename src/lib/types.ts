@@ -82,6 +82,7 @@ export interface Settings {
   pix_key_type: string;
   pix_holder: string;
   pix_bank: string;
+  receipt_auto_confirm: boolean;
   capacity: number;
   time_slots: string[];
   backup_email: string | null;
@@ -106,6 +107,14 @@ export interface Contract {
   created_at: string;
 }
 
+export type ReceiptAiStatus = "lendo" | "confere" | "divergente" | "ilegivel" | "erro";
+export interface ReceiptAiData {
+  valor: number | null; data: string | null; hora: string | null; status_transacao: string; tipo: string;
+  pagador_nome: string | null; pagador_documento: string | null; pagador_banco: string | null;
+  recebedor_nome: string | null; recebedor_documento: string | null; recebedor_chave: string | null; recebedor_banco: string | null;
+  id_transacao: string | null;
+}
+
 export interface Receipt {
   id: string;
   reservation_id: string;
@@ -115,7 +124,13 @@ export interface Receipt {
   size: number | null;
   source: "cliente" | "painel";
   status: "pendente" | "aprovado" | "recusado";
-  ai_data: Record<string, unknown> | null;
+  ai_data: ReceiptAiData | null;
+  ai_status: ReceiptAiStatus | null;
+  ai_amount: number | null;
+  ai_paid_at: string | null;
+  ai_e2e: string | null;
+  ai_notes: string[] | null;
+  ai_checked_at: string | null;
   note: string | null;
   payment_id: string | null;
   created_at: string;

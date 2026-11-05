@@ -11,6 +11,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useTheme } from "@/hooks/useTheme";
 import { cn } from "@/lib/utils";
 import { PricesSettings } from "@/components/settings/PricesSettings";
+import { ReceiptAiSettings } from "@/components/settings/ReceiptAiSettings";
 import { HolidaysSettings } from "@/components/settings/HolidaysSettings";
 import { ContractTemplateSettings } from "@/components/settings/ContractTemplateSettings";
 
@@ -91,7 +92,7 @@ export default function Settings() {
         </div>
       </div>
 
-      {tab === "valores" && <PricesSettings />}
+      {tab === "valores" && <div className="space-y-3"><PricesSettings /><ReceiptAiSettings /></div>}
       {tab === "feriados" && <HolidaysSettings />}
       {tab === "contrato" && <ContractTemplateSettings />}
 
