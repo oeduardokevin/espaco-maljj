@@ -3,10 +3,8 @@ import { useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
 import {
-  AlertTriangle, ArrowLeft, ArrowRight, Banknote, Check, ChevronRight, Copy, Download, FileText, Hourglass, Loader2,
-  MessageCircle, PenLine, QrCode, ShieldCheck, Upload, X,
+  AlertTriangle, ArrowLeft, Banknote, Check, ChevronRight, Download, FileText, Hourglass, Loader2, MessageCircle, PenLine, QrCode, ShieldCheck, X,
 } from "lucide-react";
-import QRCode from "qrcode";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { PublicShell } from "@/components/public/PublicShell";
@@ -15,38 +13,15 @@ import { ContractBody } from "@/components/contract/ContractBody";
 import { SignaturePad, type SignaturePadHandle } from "@/components/SignaturePad";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { readReceipt } from "@/data/actions";
 import { downloadContractPdf } from "@/lib/contractPdf";
-import { pixPayload } from "@/lib/pix";
-import { brl, dateBR, dateLong, timeSlotLabel } from "@/lib/format";
-import { formatPixKey } from "@/lib/masks";
+import { brl, dateBR, timeSlotLabel } from "@/lib/format";
 import { VENUE, whatsappLink } from "@/lib/venue";
 import { venueRules } from "@/lib/venueContent";
 import { rise, springBouncy, springSnappy, springSoft, stepVariants, tap } from "@/lib/motionPresets";
 import { cn } from "@/lib/utils";
-
-interface PublicContract {
-  number: number;
-  status: "aguardando_assinatura" | "assinado" | "cancelado";
-  body: string;
-  signed_at: string | null;
-  signer_name: string | null;
-  signature_png: string | null;
-  signer_ip: string | null;
-  client_name: string;
-  client_cpf: string;
-  client_phone: string | null;
-  client_email: string | null;
-  capacity: number | null;
-  reservation: {
-    event_date: string; event_date_end: string | null; kind: string; time_slot: string | null;
-    addon_gas: boolean; addon_fliperama: boolean; base_value: number | null; addons_value: number | null;
-    total_value: number | null; deposit_percent: number; deposit_value: number | null; remaining_due_date: string | null;
-    deposit_method: "pix" | "dinheiro" | null;
-    status: string; payment_status: string; hold_until: string | null; paid_total: number; receipts_pending: number;
-  };
-  pix: { key: string; holder: string; bank: string };
-}
+import type { PublicContract } from "@/lib/publicContract";
+import { ClientArea } from "@/components/public/ClientArea";
+import { PixPanel } from "@/components/public/PayPanels";
 
 type Phase = "leitura" | "pagamento" | "concluido" | "cancelado" | "expirado";
 const STEPS = ["Leitura", "Aceite", "Assinatura", "Pagamento", "Concluído"];
@@ -144,9 +119,6 @@ export default function ContractPage() {
   const [checked, setChecked] = useState<boolean[]>([]);
   const [method, setMethod] = useState<"pix" | "dinheiro" | null>(null);
   const [methodInit, setMethodInit] = useState(false);
-  const [uploading, setUploading] = useState(false);
-  const [checking, setChecking] = useState(false);
-  const [qr, setQr] = useState<string | null>(null);
   const [pdfBusy, setPdfBusy] = useState(false);
   const [fullOpen, setFullOpen] = useState(false);
   const [dir, setDir] = useState(1);
@@ -168,14 +140,6 @@ export default function ContractPage() {
   const allChecked = checked.length > 0 && checked.every(Boolean);
 
   const due = r ? Math.max(0, (r.deposit_value ?? 0) - (r.paid_total ?? 0)) : 0;
-  const pix = useMemo(
-    () => (c && due > 0 ? pixPayload({ key: c.pix.key, name: c.pix.holder, city: "Ribeirao das Neves", amount: due, txid: `MALJJ${c.number}` }) : null),
-    [c, due],
-  );
-  useEffect(() => {
-    if (!pix) { setQr(null); return; }
-    QRCode.toDataURL(pix, { margin: 1, width: 400, color: { dark: "#141210", light: "#FFFFFF" } }).then(setQr).catch(() => setQr(null));
-  }, [pix]);
   const countdown = useCountdown(r?.status === "pre_reserva" ? r.hold_until : null);
 
   // Etapa atual a partir dos dados (o link pode ser reaberto a qualquer momento).
@@ -184,7 +148,7 @@ export default function ContractPage() {
   const phase: Phase | null = !c || !r ? null
     : c.status === "cancelado" || r.status === "cancelada" ? "cancelado"
     : !signed ? (countdown?.expired ? "expirado" : "leitura")
-    : confirmed || r.payment_status === "nao_informado" || due <= 0 || r.receipts_pending > 0 ? "concluido"
+    : confirmed || r.payment_status === "nao_informado" || due <= 0 || r.receipts_pending > 0 || r.deposit_method === "dinheiro" ? "concluido"
     : countdown?.expired ? "expirado"
     : "pagamento";
   const stepNum = phase === "leitura" ? (!allChecked ? 1 : padEmpty ? 2 : 3) : phase === "pagamento" ? 4 : phase === "concluido" ? 5 : 1;
@@ -224,38 +188,11 @@ export default function ContractPage() {
   function choose(m: "pix" | "dinheiro") {
     setDir(1);
     setMethod(m);
-    supabase.rpc("public_choose_payment", { p_token: token, p_method: m }).then(({ error }) => { if (error) console.warn(error.message); });
+    supabase.rpc("public_choose_payment", { p_token: token, p_method: m }).then(({ error }) => {
+      if (error) console.warn(error.message);
+      if (m === "dinheiro") refetch(); // dinheiro → vai direto para a área do cliente
+    });
     window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
-  }
-
-  async function upload(file: File) {
-    if (file.size > 10 * 1024 * 1024) return toast.error("Arquivo muito grande (máximo 10 MB).");
-    setUploading(true);
-    const ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "");
-    const path = `${token}/${Date.now()}.${ext}`;
-    const up = await supabase.storage.from("comprovantes").upload(path, file, { contentType: file.type || undefined });
-    if (up.error) { setUploading(false); return toast.error("Não foi possível enviar. Tente uma foto ou PDF."); }
-    const { data: reg, error } = await supabase.rpc("public_register_receipt", { p_token: token, p_path: path, p_mime: file.type, p_size: file.size });
-    if (error) { setUploading(false); return toast.error(error.message); }
-    // Leitura automática do comprovante (IA). Se falhar, o espaço confere manualmente.
-    setChecking(true);
-    try {
-      const id = (reg as { id?: string } | null)?.id;
-      const res = id ? await readReceipt(id, token) : null;
-      if (res?.auto_confirmed) toast.success("Pagamento conferido e sinal confirmado!");
-      else if (res?.status === "confere") toast.success("Comprovante conferido! O espaço confirma em instantes.");
-      else toast.success("Comprovante enviado! Vamos conferir e confirmar.");
-    } catch {
-      toast.success("Comprovante enviado! Vamos conferir e confirmar.");
-    } finally {
-      setChecking(false);
-      setUploading(false);
-    }
-    refetch();
-  }
-
-  async function copy(text: string, what: string) {
-    try { await navigator.clipboard.writeText(text); toast.success(`${what} copiado.`); } catch { toast.error("Não foi possível copiar."); }
   }
 
   async function pdf() {
@@ -292,7 +229,6 @@ export default function ContractPage() {
   const number = String(c.number).padStart(4, "0");
   const dateText = r.kind === "diaria" ? dateBR(r.event_date) : `${dateBR(r.event_date)} e ${dateBR(r.event_date_end ?? r.event_date)}`;
   const slotText = r.kind === "diaria" ? timeSlotLabel(r.time_slot) : r.kind === "natal" ? "Pacote de Natal" : "Pacote de Ano Novo";
-  const cashText = `Olá! Sou ${c.client_name}. Reservei pelo site o dia ${dateBR(r.event_date)} (${dateLong(r.event_date).split(",")[0]}, ${slotText}) — contrato nº ${number} — e quero pagar o sinal de ${brl(due)} em dinheiro. Como combinamos a entrega?`;
   const holdNote = countdown && !countdown.expired && (
     <motion.div variants={rise} className="mb-4 flex items-center gap-3 rounded-[22px] border border-warning/30 bg-warning/[0.07] px-4 py-3">
       <div className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-warning/15 text-warning"><Hourglass className="h-5 w-5" /></div>
@@ -305,8 +241,8 @@ export default function ContractPage() {
   );
 
   return (
-    <PublicShell subtitle={`Contrato nº ${number}`} whatsText={`Olá! Tenho uma dúvida sobre o contrato nº ${number} (${dateBR(r.event_date)}).`}>
-      {phase !== "cancelado" && phase !== "expirado" && <ContractStepper current={stepNum} />}
+    <PublicShell subtitle={phase === "concluido" ? "Área do cliente" : `Contrato nº ${number}`} whatsText={`Olá! Tenho uma dúvida sobre o contrato nº ${number} (${dateBR(r.event_date)}).`}>
+      {phase !== "cancelado" && phase !== "expirado" && phase !== "concluido" && <ContractStepper current={stepNum} />}
 
       <motion.section key={phase + (phase === "pagamento" ? method ?? "escolha" : "")} custom={dir} variants={stepVariants} initial="enter" animate="center">
           {/* ── CANCELADO / EXPIRADO ─────────────────────────────── */}
@@ -465,122 +401,24 @@ export default function ContractPage() {
           {phase === "pagamento" && method === "pix" && (
             <>
               <motion.button variants={rise} whileTap={tap} onClick={() => { setDir(-1); setMethod(null); }} className="mb-4 inline-flex items-center gap-1.5 text-[13px] font-semibold text-gold-soft"><ArrowLeft className="h-4 w-4" /> Trocar forma de pagamento</motion.button>
-              <motion.div variants={rise} className="glass overflow-hidden rounded-[26px]">
-                <div className="flex items-center gap-2 border-b border-border/70 bg-success/[0.07] px-5 py-3">
-                  <QrCode className="h-4 w-4 text-success" /><span className="text-[13.5px] font-bold">Pagamento do sinal via Pix</span>
-                </div>
-                <div className="space-y-5 p-5">
-                  <div className="text-center">
-                    <p className="text-[12.5px] text-muted-foreground">Valor a pagar</p>
-                    <p className="font-display text-[36px] font-semibold leading-tight tabular">{brl(due)}</p>
-                    <p className="text-[12.5px] text-muted-foreground">para {c.pix.holder} · {c.pix.bank}</p>
-                  </div>
-                  <div className="flex justify-center">
-                    <motion.div initial={{ scale: 0.92, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ ...springSoft, delay: 0.12 }} className="rounded-[22px] bg-white p-3 shadow-[0_16px_40px_-22px_rgb(0_0_0/0.45)]">
-                      {qr ? <img src={qr} alt="QR Code do Pix" className="h-[200px] w-[200px]" /> : <div className="skeleton h-[200px] w-[200px]" />}
-                    </motion.div>
-                  </div>
-                  <Button onClick={() => pix && copy(pix, "Código Pix")} size="lg" className="w-full"><Copy /> Copiar código Pix copia e cola</Button>
-                  <div className="rounded-2xl bg-tint/[0.04] p-4">
-                    <p className="text-[12px] text-muted-foreground">Chave Pix (CNPJ)</p>
-                    <div className="mt-1 flex items-center gap-2">
-                      <p className="tabular flex-1 text-[16px] font-bold">{formatPixKey(c.pix.key)}</p>
-                      <motion.button whileTap={tap} onClick={() => copy(c.pix.key, "Chave Pix")} className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border px-3 text-[13px] font-semibold hover:border-gold/50"><Copy className="h-3.5 w-3.5" /> Copiar</motion.button>
-                    </div>
-                  </div>
-                  <div className="hairline" />
-                  <div>
-                    <p className="mb-2.5 text-center text-[13px] text-muted-foreground">Depois de pagar, envie o comprovante para confirmarmos.</p>
-                    <label className={cn("flex cursor-pointer items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-gold/50 px-4 py-5 text-[15px] font-semibold text-gold-soft duration-200 hover:bg-gold/[0.06]", uploading && "pointer-events-none opacity-60")}>
-                      {uploading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Upload className="h-5 w-5" />}
-                      {checking ? "Conferindo o comprovante…" : uploading ? "Enviando…" : "Já paguei · enviar comprovante"}
-                      <input type="file" accept="image/*,application/pdf" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) upload(f); e.target.value = ""; }} />
-                    </label>
-                  </div>
-                </div>
-              </motion.div>
-            </>
-          )}
-
-          {/* ── 4. PAGAMENTO: dinheiro ───────────────────────────── */}
-          {phase === "pagamento" && method === "dinheiro" && (
-            <>
-              <motion.button variants={rise} whileTap={tap} onClick={() => { setDir(-1); setMethod(null); }} className="mb-4 inline-flex items-center gap-1.5 text-[13px] font-semibold text-gold-soft"><ArrowLeft className="h-4 w-4" /> Trocar forma de pagamento</motion.button>
               {holdNote}
-              <motion.div variants={rise} className="glass overflow-hidden rounded-[26px]">
-                <div className="flex items-center gap-2 border-b border-border/70 bg-gold/[0.08] px-5 py-3">
-                  <Banknote className="h-4 w-4 text-gold-soft" /><span className="text-[13.5px] font-bold">Pagamento do sinal em dinheiro</span>
-                </div>
-                <div className="p-5">
-                  <div className="text-center">
-                    <p className="text-[12.5px] text-muted-foreground">Valor do sinal</p>
-                    <p className="font-display text-[36px] font-semibold leading-tight tabular">{brl(due)}</p>
-                  </div>
-                  <ol className="mt-5 space-y-3">
-                    {[
-                      "Toque no botão abaixo: a mensagem já vai pronta com a sua data e o valor.",
-                      "Combine com a gente o dia e o horário para entregar o valor no espaço.",
-                      "Assim que recebermos, sua reserva é confirmada.",
-                    ].map((t, i) => (
-                      <li key={t} className="flex gap-3 text-[13.5px]">
-                        <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-gold/15 text-[12px] font-bold text-gold-soft">{i + 1}</span>
-                        <span className="pt-0.5">{t}</span>
-                      </li>
-                    ))}
-                  </ol>
-                  <motion.a
-                    whileTap={tap}
-                    href={whatsappLink(cashText)}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="mt-5 flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[#1f9d55] text-[15px] font-bold text-white shadow-[0_14px_30px_-14px_rgb(31_157_85/0.7)] hover:brightness-105"
-                  >
-                    <MessageCircle className="h-5 w-5" /> Combinar pelo WhatsApp
-                  </motion.a>
-                  <p className="mt-3 text-center text-[12px] text-muted-foreground">Enquanto o valor não chega, a data fica separada só até o fim do prazo.</p>
-                </div>
+              <motion.div variants={rise}>
+                <PixPanel title="Pagamento do sinal via Pix" amount={due} pix={c.pix} number={c.number} token={token} txSuffix="S" onSent={() => refetch()} />
               </motion.div>
             </>
           )}
 
           {/* ── 5. CONCLUÍDO ─────────────────────────────────────── */}
           {phase === "concluido" && (
-            <motion.div variants={rise} className="glass rounded-[28px] p-6 text-center">
-              <SuccessMark tone={confirmed ? "success" : "gold"} />
-              <p className="font-display text-[26px] font-semibold">
-                {confirmed ? "Reserva confirmada!" : r.receipts_pending > 0 ? "Comprovante enviado!" : "Tudo certo!"}
-              </p>
-              <p className="mx-auto mt-1.5 max-w-[34ch] text-[14px] text-muted-foreground">
-                {confirmed
-                  ? "Recebemos o sinal. Sua data está garantida — até lá!"
-                  : r.receipts_pending > 0
-                    ? "Vamos conferir o pagamento e confirmar sua reserva pelo WhatsApp."
-                    : "Seu contrato está assinado."}
-              </p>
-              <div className="mt-5 space-y-2.5 rounded-[20px] bg-tint/[0.04] p-4 text-left">
-                <DataRow label="Data" value={dateText} />
-                <DataRow label="Horário" value={slotText} />
-                <DataRow label="Valor total" value={brl(r.total_value)} />
-                <DataRow label="Pago até agora" value={brl(r.paid_total)} />
-                <DataRow
-                  label="Situação"
-                  value={<span className={cn("rounded-full px-2.5 py-0.5 text-[12px] font-bold", confirmed ? "bg-success/12 text-success" : "bg-warning/12 text-warning")}>{confirmed ? (r.payment_status === "pago" ? "Pago" : "Sinal pago") : "Em análise"}</span>}
-                />
-              </div>
-              {c.signature_png && (
-                <div className="mt-4 flex items-center gap-3 rounded-[20px] border border-border/70 p-3 text-left">
-                  <img src={c.signature_png} alt="Rubrica" className="h-12 w-auto rounded-lg bg-white p-1" />
-                  <div className="min-w-0 text-[12.5px]">
-                    <p className="truncate font-semibold">Assinado por {c.signer_name}</p>
-                    <p className="text-muted-foreground">{c.signed_at && new Date(c.signed_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" })}</p>
-                  </div>
-                </div>
-              )}
-              <div className="mt-5 grid gap-2">
-                <Button onClick={pdf} disabled={pdfBusy} size="lg" className="w-full">{pdfBusy ? <Loader2 className="animate-spin" /> : <Download />} Baixar contrato em PDF</Button>
-                <Button asChild variant="outline" size="lg" className="w-full"><a href={whatsappLink(`Olá! Sou ${c.client_name}, contrato nº ${number} (${dateBR(r.event_date)}).`)} target="_blank" rel="noreferrer"><MessageCircle /> Falar no WhatsApp</a></Button>
-              </div>
-            </motion.div>
+            <ClientArea
+              c={c}
+              token={token}
+              onRefetch={() => refetch()}
+              holdText={countdown && !countdown.expired ? countdown.text : null}
+              onPdf={pdf}
+              pdfBusy={pdfBusy}
+              onReadContract={() => setFullOpen(true)}
+            />
           )}
       </motion.section>
 
