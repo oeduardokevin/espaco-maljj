@@ -21,6 +21,7 @@ import {
   KIND_LABEL, PAYMENT_SHORT, PAYMENT_TONE, brl, dateBR, firstWord, formatPhone, periodLong, periodShort, spanDays, timeSlotLabel, waLink,
 } from "@/lib/format";
 import { Chip, IconAction, Progress, Segmented, Stepper, ToneIcon } from "@/components/kit";
+import { STAGE, stageClass, stageOf } from "@/lib/stage";
 import { cn } from "@/lib/utils";
 import type { Receipt } from "@/lib/types";
 
@@ -53,7 +54,9 @@ function Info({ icon: Icon, label, value }: { icon: LucideIcon; label: string; v
 }
 
 /** Ficha completa do agendamento (abre ao tocar numa reserva da agenda). */
-export function ReservationSheet({ reservationId, onClose }: { reservationId: string | null; onClose: () => void }) {
+export type SheetTab = "evento" | "pagamentos" | "contrato";
+
+export function ReservationSheet({ reservationId, onClose, initialTab = "evento" }: { reservationId: string | null; onClose: () => void; initialTab?: SheetTab }) {
   const qc = useQueryClient();
   const { data: settings } = useSettings();
   const { data: r, isLoading } = useQuery({
@@ -72,9 +75,9 @@ export function ReservationSheet({ reservationId, onClose }: { reservationId: st
   const [preview, setPreview] = useState<{ url: string; mime: string | null } | null>(null);
   const [reading, setReading] = useState<string | null>(null);
   const autoRead = useRef(new Set<string>());
-  const [tab, setTab] = useState<"evento" | "pagamentos" | "contrato">("evento");
+  const [tab, setTab] = useState<SheetTab>(initialTab);
 
-  useEffect(() => { if (!reservationId) { setViewContract(false); setPreview(null); } else setTab("evento"); }, [reservationId]);
+  useEffect(() => { if (!reservationId) { setViewContract(false); setPreview(null); } else setTab(initialTab); }, [reservationId, initialTab]);
 
   const refresh = () => Promise.all(
     ["calendar", "reservations", "reservation", "reservation-extras", "contracts", "receipts", "client-res", "finance"].map((k) => qc.invalidateQueries({ queryKey: [k] })),
@@ -203,7 +206,7 @@ export function ReservationSheet({ reservationId, onClose }: { reservationId: st
                   </div>
                   <div className="flex flex-wrap gap-1.5 [&>span]:border-white/15 [&>span]:bg-white/10 [&>span]:text-espresso-fg">
                     {statusChip}
-                    <span className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-[3px] text-[12px] font-semibold"><span className={cn("h-1.5 w-1.5 rounded-full", PAYMENT_TONE[r.payment_status].dot)} />{PAYMENT_SHORT[r.payment_status]}</span>
+                    <span className={cn("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-[3px] text-[12px] font-semibold", stageClass(stageOf(r)))} title={STAGE[stageOf(r)].next}><span className="st-dot h-2 w-2 rounded-full ring-2 ring-white/20" />{STAGE[stageOf(r)].label}</span>
                     {r.source === "importacao" && <span className="inline-flex items-center rounded-full border px-2.5 py-[3px] text-[12px] font-semibold">Importada</span>}
                     {r.source === "site" && <span className="inline-flex items-center gap-1 rounded-full border px-2.5 py-[3px] text-[12px] font-semibold"><Globe className="h-3 w-3" /> Site</span>}
                   </div>

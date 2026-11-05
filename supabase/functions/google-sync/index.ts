@@ -17,7 +17,20 @@ const brl = (n: number | null | undefined) => n == null ? "a definir" : Number(n
 const addDay = (iso: string) => { const d = new Date(iso + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); };
 const eventId = (kind: Job["kind"], id: string) => (kind === "reserva" ? "mjr" : "mjb") + id.replace(/-/g, "");
 const PAY: Record<string, string> = { pago: "Pago", sinal_pago: "Sinal pago", pendente: "Pagamento pendente", nao_informado: "Pagamento não informado" };
-const COLOR: Record<string, string> = { pago: "10", sinal_pago: "2", pendente: "5", nao_informado: "8" };
+const APP_URL = (Deno.env.get("APP_URL") ?? "https://app.espacomaljj.com.br").replace(/\/$/, "");
+
+// Uma cor por etapa (igual à agenda do painel). Cores do Google:
+// 1 Lavanda · 3 Uva · 4 Flamingo · 5 Banana · 6 Tangerina · 7 Pavão · 8 Grafite · 10 Manjericão · 11 Tomate
+const STAGE: Record<string, { color: string; icon: string; tag: string | null; text: string; next: string }> = {
+  pre_reserva: { color: "5", icon: "⏳", tag: "Pré-reserva", text: "Pré-reserva", next: "aguardando o sinal para segurar a data" },
+  sem_contrato: { color: "4", icon: "📝", tag: "Falta contrato", text: "Reservada, falta o contrato", next: "gerar o contrato e enviar para a cliente" },
+  aguardando_assinatura: { color: "6", icon: "✍️", tag: "Aguardando assinatura", text: "Contrato enviado, aguardando assinatura", next: "cobrar a assinatura da cliente" },
+  assinado: { color: "7", icon: "📄", tag: "Assinado · falta sinal", text: "Contrato assinado, falta o sinal", next: "registrar o sinal" },
+  sinal_pago: { color: "3", icon: "💰", tag: "Sinal pago", text: "Sinal pago", next: "receber o restante" },
+  quitado: { color: "10", icon: "✅", tag: "Quitado", text: "Tudo pago", next: "é só fazer a festa" },
+  nao_informado: { color: "8", icon: "📅", tag: null, text: "Reserva antiga, pagamento não informado", next: "conferir o pagamento" },
+  conflito: { color: "11", icon: "⚠️", tag: "Conflito", text: "Conflito: há outra reserva na mesma data", next: "confirmar qual reserva vale" },
+};
 const KIND: Record<string, string> = { natal: "Pacote de Natal", ano_novo: "Pacote de Ano Novo" };
 
 function slotText(slot: string | null) {
@@ -36,34 +49,38 @@ function phoneText(p: string | null) {
 // deno-lint-ignore no-explicit-any
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function reservationEvent(r: any) {
-  const pre = r.status === "pre_reserva";
   const pkg = r.kind !== "diaria";
-  const icon = pre ? "⏳" : r.payment_status === "pago" ? "✅" : r.payment_status === "sinal_pago" ? "🎉" : r.payment_status === "pendente" ? "💰" : "📅";
-  const summary = `${icon} ${pre ? "Pré-reserva · " : ""}${r.client_name}${pkg ? ` · ${KIND[r.kind] ?? "Pacote"}` : ""}`;
-  const timed = !pkg && r.time_slot && /^\d{2}:\d{2}-\d{2}:\d{2}$/.test(r.time_slot);
+  const key = r.conflicts > 0 ? "conflito" : (r.stage && STAGE[r.stage] ? r.stage : r.status === "pre_reserva" ? "pre_reserva" : "nao_informado");
+  const st = STAGE[key];
+  const summary = `${st.icon} ${r.client_name}${pkg ? ` · ${KIND[r.kind] ?? "Pacote"}` : ""}${st.tag ? ` · ${st.tag}` : ""}`;
+  const timed = !pkg && !r.event_date_end && r.time_slot && /^\d{2}:\d{2}-\d{2}:\d{2}$/.test(r.time_slot);
   const [a, b] = timed ? r.time_slot.split("-") : ["", ""];
+  const contrato = r.contract_status === "assinado" ? "assinado" : r.contract_status === "aguardando_assinatura" ? "enviado, aguardando assinatura" : "ainda não gerado";
   const lines = [
+    `${st.icon} ${st.text}`,
+    `➡️ Próximo passo: ${st.next}`,
+    "",
     `Cliente: ${r.client_name}`,
     r.client_phone ? `WhatsApp: ${phoneText(r.client_phone)} · https://wa.me/55${String(r.client_phone).replace(/\D/g, "")}` : null,
     `Horário: ${pkg ? KIND[r.kind] ?? "Pacote" : slotText(r.time_slot)}`,
     (r.addon_gas || r.addon_fliperama) ? `Adicionais: ${[r.addon_gas && "gás", r.addon_fliperama && "fliperama"].filter(Boolean).join(" e ")}` : null,
     "",
     `Valor: ${brl(r.total_value)} · Pago: ${brl(r.paid_total)} · Falta: ${brl(r.remaining)}`,
-    `Situação: ${pre ? "pré-reserva (aguardando sinal)" : PAY[r.payment_status] ?? r.payment_status}`,
-    r.conflicts > 0 ? "⚠️ Atenção: há outra reserva nesta data." : null,
+    `Pagamento: ${PAY[r.payment_status] ?? r.payment_status} · Contrato: ${contrato}`,
     r.notes ? `\nObservações: ${r.notes}` : null,
-    "\nAtualizado sozinho pelo painel do Espaço Maljj.",
+    `\nAbrir no painel: ${APP_URL}/admin/agenda?reserva=${r.id}`,
+    "Atualizado sozinho pelo painel do Espaço Maljj.",
   ].filter((x) => x !== null).join("\n");
   return {
     summary,
     description: lines,
-    colorId: pre ? "6" : COLOR[r.payment_status] ?? "8",
+    colorId: st.color,
     start: timed ? { dateTime: `${r.event_date}T${a}:00`, timeZone: TZ } : { date: r.event_date },
     end: timed
       ? { dateTime: `${b <= a ? addDay(r.event_date) : r.event_date}T${b}:00`, timeZone: TZ }
       : { date: addDay(r.event_date_end ?? r.event_date) },
     reminders: { useDefault: false, overrides: [{ method: "popup", minutes: 24 * 60 }] },
-    extendedProperties: { private: { maljj: "reserva", ref: r.id } },
+    extendedProperties: { private: { maljj: "reserva", ref: r.id, etapa: key } },
     status: "confirmed",
   };
 }
@@ -74,7 +91,7 @@ function blockEvent(b: any) {
   return {
     summary: `🔒 Bloqueado · ${b.reason}`,
     description: `Data bloqueada no painel do Espaço Maljj (não aceita reserva).\nMotivo: ${b.reason}`,
-    colorId: "8",
+    colorId: "1",
     start: { date: b.date },
     end: { date: addDay(b.date) },
     transparency: "opaque",

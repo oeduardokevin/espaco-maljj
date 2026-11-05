@@ -2,8 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import {
-  AlertTriangle, CalendarDays, CalendarRange, ChevronLeft, ChevronRight, Eye, FileSignature, Gift, List, Lock, MessageCircle,
-  PartyPopper, Phone, Plus, Sparkles, Wrench,
+  AlertTriangle, ArrowRight, BadgeCheck, CalendarDays, CalendarRange, ChevronLeft, ChevronRight, Eye, FileSignature, Gift, List, Lock,
+  MessageCircle, PartyPopper, Phone, Plus, Send, Sparkles, Wallet, Wrench,
 } from "lucide-react";
 import {
   addMonths, addWeeks, eachDayOfInterval, endOfMonth, endOfWeek, format, isSameMonth,
@@ -11,24 +11,24 @@ import {
 } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { PageHeader } from "@/components/layout/PageHeader";
-import { KpiCard, Segmented } from "@/components/kit";
+import { Avatar, KpiCard, Segmented } from "@/components/kit";
 import { useCalendarData, useReservationExtras, useSettings } from "@/data/queries";
 import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ReservationSheet } from "@/components/reservations/ReservationSheet";
+import { ReservationSheet, type SheetTab } from "@/components/reservations/ReservationSheet";
 import { ReservationForm } from "@/components/reservations/ReservationForm";
 import { BlockDialog } from "@/components/reservations/BlockDialog";
 import { ContractStatusBadge, ContractViewer } from "@/components/contract/ContractViewer";
 import { cn } from "@/lib/utils";
 import { todayISO } from "@/lib/dates";
-import {
-  KIND_LABEL, PAYMENT_LABEL, PAYMENT_SHORT, PAYMENT_TONE, brl, dateLong, firstWord, formatPhone, timeSlotLabel, waLink,
-} from "@/lib/format";
-import type { Block, Holiday, PaymentStatus, ReservationRow } from "@/lib/types";
+import { KIND_LABEL, brl, firstWord, formatPhone, periodShort, timeSlotLabel, waLink } from "@/lib/format";
+import { contractLink } from "@/data/actions";
+import { STAGE, STAGE_FLOW, stageClass, stageOf, type StageKey } from "@/lib/stage";
+import type { Block, Holiday, ReservationRow } from "@/lib/types";
 import { capVariants } from "@/lib/listMotion";
 
 type View = "mes" | "semana" | "lista";
-type PayFilter = "todos" | PaymentStatus | "conflito";
+type PayFilter = "todos" | StageKey;
+type OpenFn = (id: string, tab?: SheetTab) => void;
 
 const WEEK = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 const iso = (d: Date) => format(d, "yyyy-MM-dd");
@@ -72,12 +72,21 @@ function buildIndex(reservations: ReservationRow[], blocks: Block[], holidays: H
 function matches(r: ReservationRow, f: PayFilter) {
   if (f === "todos") return true;
   if (f === "conflito") return r.conflicts > 0;
-  return r.payment_status === f;
+  return stageOf({ ...r, conflicts: 0 }) === f;
 }
 
 /* ── Peças ─────────────────────────────────────────────────────────────── */
-function Chip({ r, compact, onOpen }: { r: ReservationRow; compact?: boolean; onOpen: (id: string) => void }) {
-  const tone = PAYMENT_TONE[r.payment_status];
+function StageBadge({ k, className }: { k: StageKey; className?: string }) {
+  return (
+    <span className={cn("st-chip inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-[11.5px] font-bold", stageClass(k), className)}>
+      <i className="st-dot h-1.5 w-1.5 rounded-full" />
+      {STAGE[k].short}
+    </span>
+  );
+}
+
+function Chip({ r, compact, onOpen }: { r: ReservationRow; compact?: boolean; onOpen: OpenFn }) {
+  const k = stageOf(r);
   return (
     <div
       role="button"
@@ -85,123 +94,196 @@ function Chip({ r, compact, onOpen }: { r: ReservationRow; compact?: boolean; on
       onClick={(e) => { e.stopPropagation(); onOpen(r.id); }}
       onKeyDown={(e) => { if (e.key === "Enter") { e.stopPropagation(); onOpen(r.id); } }}
       className={cn(
-        "flex cursor-pointer items-center gap-1 truncate rounded-md border px-1.5 py-0.5 text-[11px] font-semibold leading-tight transition-transform hover:scale-[1.03]",
-        r.status === "pre_reserva" && "border-dashed",
-        r.conflicts > 0 ? "border-destructive/40 bg-destructive/10 text-destructive" : tone.chip,
+        "st-event flex cursor-pointer items-center gap-1 truncate rounded-[6px] py-[3px] pl-2 pr-1.5 text-[11px] font-semibold leading-tight transition-colors",
+        stageClass(k),
+        k === "pre_reserva" && "outline-dashed outline-1 -outline-offset-1 outline-[rgb(var(--st)/0.7)]",
       )}
-      title={`${r.client_name} — ${PAYMENT_SHORT[r.payment_status]}`}
+      title={`${r.client_name} — ${STAGE[k].label}`}
     >
-      {r.kind !== "diaria" ? <Gift className="h-3 w-3 shrink-0" /> : r.conflicts > 0 ? <AlertTriangle className="h-3 w-3 shrink-0" /> : null}
+      {k === "conflito" ? <AlertTriangle className="h-3 w-3 shrink-0" /> : r.kind !== "diaria" ? <Gift className="h-3 w-3 shrink-0" /> : null}
       <span className="truncate">{compact ? firstWord(r.client_name) : r.client_name}</span>
     </div>
   );
 }
 
-function PaymentBadge({ s }: { s: PaymentStatus }) {
-  return (
-    <span className={cn("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold", PAYMENT_TONE[s].chip)}>
-      <i className={cn("h-1.5 w-1.5 rounded-full", PAYMENT_TONE[s].dot)} />
-      {PAYMENT_SHORT[s]}
-    </span>
-  );
+/** Ação principal do card conforme a etapa — a cor diz a importância. */
+function primaryAction(k: StageKey, r: ReservationRow, token: string | null, onOpen: OpenFn) {
+  const first = firstWord(r.client_name);
+  switch (k) {
+    case "conflito":
+      return { label: "Resolver conflito", icon: AlertTriangle, cls: "bg-destructive text-white hover:brightness-110", onClick: () => onOpen(r.id, "evento") };
+    case "pre_reserva":
+      return { label: "Registrar sinal", icon: Wallet, cls: "glass-gold hover:brightness-110", onClick: () => onOpen(r.id, "pagamentos") };
+    case "sem_contrato":
+      return { label: "Gerar contrato", icon: FileSignature, cls: "glass-gold hover:brightness-110", onClick: () => onOpen(r.id, "contrato") };
+    case "aguardando_assinatura": {
+      const link = token ? waLink(r.client_phone, `Olá, ${first}! Aqui é do Espaço Maljj. Segue o contrato da sua reserva para assinar: ${contractLink(token)}`) : null;
+      return link
+        ? { label: "Cobrar assinatura", icon: Send, cls: "glass-gold hover:brightness-110", href: link }
+        : { label: "Abrir contrato", icon: FileSignature, cls: "glass-gold hover:brightness-110", onClick: () => onOpen(r.id, "contrato") };
+    }
+    case "assinado":
+      return { label: "Registrar sinal", icon: Wallet, cls: "glass-gold hover:brightness-110", onClick: () => onOpen(r.id, "pagamentos") };
+    case "sinal_pago":
+      return { label: "Registrar pagamento", icon: Wallet, cls: "glass-gold hover:brightness-110", onClick: () => onOpen(r.id, "pagamentos") };
+    case "nao_informado":
+      return { label: "Conferir pagamento", icon: Wallet, cls: "bg-espresso text-espresso-fg hover:brightness-125 dark:bg-gold dark:text-ink", onClick: () => onOpen(r.id, "pagamentos") };
+    default:
+      return { label: "Ver ficha completa", icon: BadgeCheck, cls: "bg-espresso text-espresso-fg hover:brightness-125 dark:bg-gold dark:text-ink", onClick: () => onOpen(r.id, "evento") };
+  }
 }
 
-function ReservationCard({ r, onOpen }: { r: ReservationRow; onOpen: (id: string) => void }) {
+function ReservationCard({ r, onOpen }: { r: ReservationRow; onOpen: OpenFn }) {
+  const k = stageOf(r);
+  const meta = STAGE[k];
   const wa = waLink(r.client_phone, `Olá, ${firstWord(r.client_name)}! Aqui é do Espaço Maljj.`);
   const { data: extras } = useReservationExtras(r.id);
   const contract = extras?.contract ?? null;
   const [viewContract, setViewContract] = useState(false);
+  const total = r.total_value;
+  const known = r.payment_status !== "nao_informado";
+  const pct = total && total > 0 ? Math.min(100, Math.round((Number(r.paid_total) / total) * 100)) : 0;
+  const act = primaryAction(k, r, contract?.status === "aguardando_assinatura" ? contract.token : null, onOpen);
+  const ActIcon = act.icon;
+  const multi = !!r.event_date_end && r.kind === "diaria";
+
   return (
-    <div className={cn("surface rounded-2xl p-4", r.conflicts > 0 && "border-destructive/40")}>
-      {r.conflicts > 0 && (
-        <div className="mb-3 flex items-start gap-2 rounded-xl bg-destructive/10 px-3 py-2 text-[13px] font-medium text-destructive">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-          <span>Conflito: há mais {r.conflicts === 1 ? "uma reserva" : `${r.conflicts} reservas`} nesta data. Confirme qual vale.</span>
-        </div>
-      )}
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="truncate text-[16px] font-bold">{r.client_name}</p>
-          <p className="mt-0.5 text-[13px] text-muted-foreground">
-            {r.kind !== "diaria" ? KIND_LABEL[r.kind] : timeSlotLabel(r.time_slot)}
-          </p>
-        </div>
-        <PaymentBadge s={r.payment_status} />
+    <div className={cn("overflow-hidden rounded-2xl border border-border bg-surface shadow-card", stageClass(k))}>
+      {/* Faixa da etapa */}
+      <div className="st-band flex items-center gap-2 px-4 py-2">
+        <i className="st-dot h-2 w-2 shrink-0 rounded-full" />
+        <span className="st-text truncate text-[12px] font-extrabold uppercase tracking-[0.08em]">{meta.label}</span>
+        {r.kind !== "diaria" && <span className="st-text ml-auto flex items-center gap-1 text-[11.5px] font-bold"><Gift className="h-3.5 w-3.5" />{KIND_LABEL[r.kind]}</span>}
       </div>
 
-      <div className="mt-3 grid grid-cols-3 gap-2 text-[13px]">
-        <div>
-          <p className="text-muted-foreground">Valor</p>
-          <p className="tabular font-semibold">{r.total_value == null ? "A definir" : brl(r.total_value)}</p>
+      <div className="space-y-3 p-4">
+        <div className="flex items-center gap-3">
+          <Avatar name={r.client_name} />
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[15.5px] font-bold leading-tight">{r.client_name}</p>
+            <p className="mt-0.5 truncate text-[12.5px] text-muted-foreground">
+              {multi ? periodShort(r.event_date, r.event_date_end) : r.kind !== "diaria" ? periodShort(r.event_date, r.event_date_end) : timeSlotLabel(r.time_slot)}
+            </p>
+          </div>
+          <div className="text-right">
+            <p className="tabular text-[15.5px] font-extrabold leading-tight">{total == null ? "A definir" : brl(total)}</p>
+            <p className="text-[11.5px] text-muted-foreground">valor total</p>
+          </div>
         </div>
-        <div>
-          <p className="text-muted-foreground">Pago</p>
-          <p className="tabular font-semibold">{r.payment_status === "nao_informado" ? "—" : brl(r.paid_total)}</p>
-        </div>
-        <div>
-          <p className="text-muted-foreground">Falta</p>
-          <p className="tabular font-semibold">{r.payment_status === "nao_informado" || r.remaining == null ? "—" : brl(r.remaining)}</p>
-        </div>
-      </div>
 
-      {(r.addon_gas || r.addon_fliperama) && (
-        <p className="mt-2 text-[13px] text-muted-foreground">
-          Adicionais: {[r.addon_gas && "gás", r.addon_fliperama && "fliperama"].filter(Boolean).join(" e ")}
-        </p>
-      )}
-      {r.notes && <p className="mt-2 text-[13px] text-muted-foreground">{r.notes}</p>}
+        {/* Próximo passo */}
+        <div className="st-soft st-ring flex items-start gap-2 rounded-xl px-3 py-2 text-[13px] font-medium">
+          <ArrowRight className="st-text mt-0.5 h-4 w-4 shrink-0" />
+          <span>{k === "conflito" ? `${meta.next} (${r.conflicts === 1 ? "1 outra reserva" : `${r.conflicts} outras`}).` : meta.next}</span>
+        </div>
 
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        {r.client_phone && (
-          <a href={`tel:+55${r.client_phone}`} className="inline-flex items-center gap-1.5 rounded-full bg-tint/[0.05] px-3 py-1.5 text-[13px] font-medium hover:bg-tint/[0.09]">
-            <Phone className="h-3.5 w-3.5" /> {formatPhone(r.client_phone)}
-          </a>
+        {/* Pagamento */}
+        {known && total != null && (
+          <div>
+            <div className="mb-1.5 flex items-center justify-between text-[12px] font-semibold">
+              <span className="text-muted-foreground">Pagamento</span>
+              <span className="tabular st-text">{pct}% pago</span>
+            </div>
+            <div className="h-2 overflow-hidden rounded-full bg-tint/[0.07]">
+              <motion.div className="st-bar h-full rounded-full" initial={{ width: 0 }} animate={{ width: `${pct}%` }} transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }} />
+            </div>
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              <div className="rounded-xl bg-success/10 px-3 py-2">
+                <p className="text-[11px] font-semibold text-success">Pago</p>
+                <p className="tabular text-[14px] font-bold">{brl(r.paid_total)}</p>
+              </div>
+              <div className={cn("rounded-xl px-3 py-2", (r.remaining ?? 0) > 0 ? "bg-warning/12" : "bg-tint/[0.05]")}>
+                <p className={cn("text-[11px] font-semibold", (r.remaining ?? 0) > 0 ? "text-warning" : "text-muted-foreground")}>Falta</p>
+                <p className="tabular text-[14px] font-bold">{brl(r.remaining ?? 0)}</p>
+              </div>
+            </div>
+          </div>
         )}
-        {wa && (
-          <a href={wa} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-full bg-success/12 px-3 py-1.5 text-[13px] font-semibold text-success hover:bg-success/20">
-            <MessageCircle className="h-3.5 w-3.5" /> WhatsApp
-          </a>
-        )}
-      </div>
 
-      <div className="mt-3 grid grid-cols-2 gap-2 border-t border-border/60 pt-3">
-        {contract ? (
-          <Button size="sm" onClick={() => setViewContract(true)} className="w-full"><FileSignature /> Abrir contrato</Button>
+        {(r.addon_gas || r.addon_fliperama || r.notes) && (
+          <div className="space-y-1 text-[12.5px] text-muted-foreground">
+            {(r.addon_gas || r.addon_fliperama) && (
+              <p className="flex items-center gap-1.5"><Sparkles className="h-3.5 w-3.5 text-gold-soft" />Adicionais: {[r.addon_gas && "gás", r.addon_fliperama && "fliperama"].filter(Boolean).join(" e ")}</p>
+            )}
+            {r.notes && <p className="line-clamp-2">{r.notes}</p>}
+          </div>
+        )}
+
+        {/* Ação principal */}
+        {"href" in act && act.href ? (
+          <a href={act.href} target="_blank" rel="noreferrer" className={cn("flex h-11 w-full items-center justify-center gap-2 rounded-full text-[14px] font-bold transition", act.cls)}>
+            <ActIcon className="h-4 w-4" /> {act.label}
+          </a>
         ) : (
-          <Button size="sm" variant="secondary" onClick={() => onOpen(r.id)} className="w-full"><FileSignature /> Gerar contrato</Button>
+          <button type="button" onClick={act.onClick} className={cn("flex h-11 w-full items-center justify-center gap-2 rounded-full text-[14px] font-bold transition", act.cls)}>
+            <ActIcon className="h-4 w-4" /> {act.label}
+          </button>
         )}
-        <Button size="sm" variant="outline" onClick={() => onOpen(r.id)} className="w-full"><Eye /> Ver ficha</Button>
+
+        {/* Contato + secundárias */}
+        <div className="grid grid-cols-2 gap-2">
+          {wa ? (
+            <a href={wa} target="_blank" rel="noreferrer" className="flex h-10 items-center justify-center gap-1.5 rounded-full bg-[#178a4c] text-[13px] font-bold text-white transition hover:brightness-110">
+              <MessageCircle className="h-4 w-4" /> WhatsApp
+            </a>
+          ) : <span />}
+          {r.client_phone ? (
+            <a href={`tel:+55${r.client_phone}`} title={formatPhone(r.client_phone)} className="flex h-10 items-center justify-center gap-1.5 rounded-full border border-border bg-surface text-[13px] font-semibold transition hover:bg-tint/[0.05]">
+              <Phone className="h-4 w-4" /> Ligar
+            </a>
+          ) : <span />}
+          <button type="button" onClick={() => onOpen(r.id, "evento")} className="flex h-10 items-center justify-center gap-1.5 rounded-full border border-border bg-surface text-[13px] font-semibold transition hover:bg-tint/[0.05]">
+            <Eye className="h-4 w-4" /> Ver ficha
+          </button>
+          <button
+            type="button"
+            onClick={() => (contract ? setViewContract(true) : onOpen(r.id, "contrato"))}
+            className="flex h-10 items-center justify-center gap-1.5 rounded-full border border-border bg-surface text-[13px] font-semibold transition hover:bg-tint/[0.05]"
+          >
+            <FileSignature className="h-4 w-4" />
+            {contract ? (contract.status === "assinado" ? "Contrato ✓" : "Contrato") : "Contrato"}
+          </button>
+        </div>
       </div>
-      {contract && <div className="mt-2 flex justify-center"><ContractStatusBadge c={contract} /></div>}
       <ContractViewer contract={contract} clientName={r.client_name} open={viewContract} onOpenChange={setViewContract} />
     </div>
   );
 }
 
 function DayPanel({ day, price, onOpen, onNew, onBlock }: {
-  day: DayInfo; price: number | null; onOpen: (id: string) => void; onNew: (date: string) => void; onBlock: (date: string, block?: Block) => void;
+  day: DayInfo; price: number | null; onOpen: OpenFn; onNew: (date: string) => void; onBlock: (date: string, block?: Block) => void;
 }) {
   const list = day.reservations;
+  const d = new Date(day.date + "T12:00:00");
   return (
     <div className="space-y-3">
-      <div>
-        <p className="text-[17px] font-bold">{dateLong(day.date)}</p>
-        <div className="mt-1 flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
-          {day.holiday && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-gold/12 px-2 py-0.5 font-semibold text-gold-soft">
-              <PartyPopper className="h-3.5 w-3.5" /> {day.holiday.name}
-            </span>
-          )}
-          {price != null && <span>Diária: {brl(price)}</span>}
+      <div className="flex items-center gap-3">
+        <div className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-espresso text-espresso-fg dark:bg-gold dark:text-ink">
+          <div className="text-center leading-none">
+            <p className="text-[10.5px] font-bold uppercase tracking-wider text-gold-bright dark:text-ink/70">{format(d, "MMM", { locale: ptBR }).replace(".", "")}</p>
+            <p className="mt-0.5 font-display text-[22px] font-semibold">{format(d, "d")}</p>
+          </div>
+        </div>
+        <div className="min-w-0">
+          <p className="text-[16px] font-bold leading-tight">{cap(format(d, "EEEE", { locale: ptBR }))}</p>
+          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[12.5px] text-muted-foreground">
+            {day.holiday && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-gold/12 px-2 py-0.5 font-semibold text-gold-soft">
+                <PartyPopper className="h-3.5 w-3.5" /> {day.holiday.name}
+              </span>
+            )}
+            {price != null && <span>Diária {brl(price)}</span>}
+            {list.length > 0 && <span>· {list.length} {list.length === 1 ? "reserva" : "reservas"}</span>}
+          </div>
         </div>
       </div>
 
       {day.block && (
-        <div className="card flex items-start gap-3 p-4">
-          <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-tint/[0.06]"><Lock className="h-4 w-4" /></div>
+        <div className="flex items-start gap-3 rounded-2xl border border-border bg-[repeating-linear-gradient(135deg,transparent_0_6px,rgb(var(--tint)/0.04)_6px_12px)] p-4">
+          <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-tint/[0.08]"><Wrench className="h-4 w-4" /></div>
           <div className="min-w-0 flex-1">
             <p className="font-bold">Data bloqueada</p>
-            <p className="text-[13px] text-muted-foreground">Motivo: {day.block.reason}</p>
+            <p className="text-[13px] text-muted-foreground">{day.block.reason}</p>
           </div>
           <Button size="sm" variant="outline" onClick={() => onBlock(day.date, day.block)}>Editar</Button>
         </div>
@@ -210,14 +292,14 @@ function DayPanel({ day, price, onOpen, onNew, onBlock }: {
       {list.map((r) => <ReservationCard key={r.id + day.date} r={r} onOpen={onOpen} />)}
 
       {!day.block && list.length === 0 && (
-        <div className="rounded-2xl border border-dashed border-gold/40 bg-gold/[0.04] p-5 text-center">
-          <Sparkles className="mx-auto h-5 w-5 text-gold-soft" />
+        <div className="rounded-2xl border border-dashed border-gold/45 bg-gold/[0.05] p-5 text-center">
+          <div className="mx-auto grid h-10 w-10 place-items-center rounded-full bg-gold/15"><Sparkles className="h-5 w-5 text-gold-soft" /></div>
           <p className="mt-2 font-bold">Data livre</p>
           <p className="text-[13px] text-muted-foreground">Disponível para reserva.</p>
           {day.date >= todayISO() && (
-            <div className="mt-4 flex flex-wrap justify-center gap-2">
-              <Button size="sm" onClick={() => onNew(day.date)}><Plus /> Reservar esta data</Button>
-              <Button size="sm" variant="outline" onClick={() => onBlock(day.date)}><Lock /> Bloquear</Button>
+            <div className="mt-4 grid gap-2">
+              <Button size="sm" onClick={() => onNew(day.date)} className="w-full"><Plus /> Reservar esta data</Button>
+              <Button size="sm" variant="outline" onClick={() => onBlock(day.date)} className="w-full"><Lock /> Bloquear para manutenção</Button>
             </div>
           )}
         </div>
@@ -234,7 +316,10 @@ export default function Agenda() {
   const [selected, setSelected] = useState(today);
   const [filter, setFilter] = useState<PayFilter>("todos");
   const [dir, setDir] = useState(0);
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [openId, setOpenIdRaw] = useState<string | null>(null);
+  const [openTab, setOpenTab] = useState<SheetTab>("evento");
+  const setOpenId = (id: string | null) => { setOpenTab("evento"); setOpenIdRaw(id); };
+  const openRes: OpenFn = (id, tab = "evento") => { setOpenTab(tab); setOpenIdRaw(id); };
   const [newDate, setNewDate] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const { data: settings } = useSettings();
@@ -284,6 +369,20 @@ export default function Agenda() {
     const conflictDates = new Set(res.filter((r) => r.conflicts > 0).map((r) => r.event_date));
     return { count: res.length, free: total - busy.size, blocks: blocks.length, conflicts: conflictDates.size };
   }, [data, cursor]);
+
+  // Quantas reservas do mês em cada etapa (barra de filtro/legenda).
+  const stageCounts = useMemo(() => {
+    const m0 = iso(startOfMonth(cursor)), m1 = iso(endOfMonth(cursor));
+    const out: Partial<Record<StageKey, number>> = {};
+    for (const r of data?.reservations ?? []) {
+      if (!daysOf(r).some((d) => d >= m0 && d <= m1)) continue;
+      const k = stageOf({ ...r, conflicts: 0 });
+      out[k] = (out[k] ?? 0) + 1;
+      if (r.conflicts > 0) out.conflito = (out.conflito ?? 0) + 1;
+    }
+    return out;
+  }, [data, cursor]);
+  const monthTotal = Object.entries(stageCounts).reduce((a, [k, n]) => (k === "conflito" ? a : a + (n ?? 0)), 0);
 
   const priceFor = (d: string): number | null => {
     if (!settings) return null;
@@ -340,22 +439,49 @@ export default function Agenda() {
           ]}
         />
 
-        <Select value={filter} onValueChange={(v) => setFilter(v as PayFilter)}>
-          <SelectTrigger className="w-auto min-w-[210px]" aria-label="Filtrar reservas">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="todos"><i className="h-2 w-2 rounded-full bg-gradient-to-br from-gold to-gold-deep" />Todas as reservas</SelectItem>
-            {(["nao_informado", "pendente", "sinal_pago", "pago"] as PaymentStatus[]).map((s) => (
-              <SelectItem key={s} value={s}><i className={cn("h-2 w-2 rounded-full", PAYMENT_TONE[s].dot)} />{PAYMENT_LABEL[s]}</SelectItem>
-            ))}
-            <SelectItem value="conflito"><AlertTriangle className="h-3.5 w-3.5 text-destructive" />Só conflitos</SelectItem>
-          </SelectContent>
-        </Select>
 
         <button onClick={goToday} className="h-11 rounded-full px-4 text-[14px] font-semibold text-gold-soft hover:bg-tint/[0.05]">
           Hoje
         </button>
+      </div>
+
+      {/* Etapas: legenda de cores e filtro ao mesmo tempo */}
+      <div className="no-scrollbar -mx-4 mb-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+        <div className="flex w-max gap-1.5 sm:w-auto sm:flex-wrap">
+          <button
+            type="button"
+            onClick={() => setFilter("todos")}
+            className={cn(
+              "flex h-9 items-center gap-2 whitespace-nowrap rounded-full border px-3.5 text-[13px] font-semibold transition",
+              filter === "todos" ? "border-espresso bg-espresso text-espresso-fg dark:border-gold dark:bg-gold dark:text-ink" : "border-border bg-surface hover:bg-tint/[0.04]",
+            )}
+          >
+            Todas <span className="tabular opacity-70">{monthTotal}</span>
+          </button>
+          {([...STAGE_FLOW, "conflito"] as StageKey[]).map((k) => {
+            const n = stageCounts[k] ?? 0;
+            const on = filter === k;
+            if (k === "conflito" && n === 0) return null;
+            return (
+              <button
+                key={k}
+                type="button"
+                onClick={() => setFilter(on ? "todos" : k)}
+                title={STAGE[k].next}
+                className={cn(
+                  "flex h-9 items-center gap-2 whitespace-nowrap rounded-full border px-3 text-[13px] font-semibold transition",
+                  stageClass(k),
+                  on ? "st-solid border-transparent shadow-card" : "border-border bg-surface hover:bg-tint/[0.04]",
+                  !on && n === 0 && "opacity-55",
+                )}
+              >
+                <i className={cn("h-2.5 w-2.5 rounded-full", on ? "bg-white/90" : "st-dot")} />
+                {STAGE[k].short}
+                <span className={cn("tabular rounded-full px-1.5 text-[11.5px] leading-[18px]", on ? "bg-white/20" : "bg-tint/[0.06]")}>{n}</span>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       <div className="flex flex-col gap-4 lg:flex-row">
@@ -401,17 +527,18 @@ export default function Agenda() {
                     )}
                     {d.reservations.map((r) => (
                       <button key={r.id} onClick={() => setOpenId(r.id)} className="w-full text-left">
-                        <div className={cn("surface flex items-center gap-3 rounded-2xl px-4 py-3", r.conflicts > 0 && "border-destructive/40")}>
-                          <i className={cn("h-2.5 w-2.5 shrink-0 rounded-full", r.conflicts > 0 ? "bg-destructive" : PAYMENT_TONE[r.payment_status].dot)} />
+                        <div className={cn("relative flex items-center gap-3 overflow-hidden rounded-2xl border border-border bg-surface py-3 pl-5 pr-4 shadow-card transition hover:shadow-lift", stageClass(stageOf(r)))}>
+                          <i className="st-bar absolute inset-y-0 left-0 w-1.5" />
+                          <Avatar name={r.client_name} className="hidden h-9 w-9 sm:grid" />
                           <div className="min-w-0 flex-1">
                             <p className="truncate font-semibold">{r.client_name}</p>
                             <p className="text-[13px] text-muted-foreground">
                               {r.kind !== "diaria" ? KIND_LABEL[r.kind] : timeSlotLabel(r.time_slot)} · {formatPhone(r.client_phone)}
                             </p>
                           </div>
-                          <div className="text-right">
+                          <div className="flex flex-col items-end gap-1 text-right">
                             <p className="tabular text-[14px] font-bold">{r.total_value == null ? "A definir" : brl(r.total_value)}</p>
-                            <p className="text-[12px] text-muted-foreground">{PAYMENT_SHORT[r.payment_status]}</p>
+                            <StageBadge k={stageOf(r)} />
                           </div>
                         </div>
                       </button>
@@ -469,13 +596,13 @@ export default function Agenda() {
                       </div>
 
                       {/* celular: só pontos; computador: nomes */}
-                      <div className="mt-1 flex flex-wrap gap-0.5 sm:hidden">
+                      <div className="mt-1 flex flex-col gap-0.5 sm:hidden">
                         {res.slice(0, 3).map((r) => (
-                          <i key={r.id} className={cn("h-1.5 w-1.5 rounded-full", r.conflicts > 0 ? "bg-destructive" : PAYMENT_TONE[r.payment_status].dot)} />
+                          <i key={r.id} className={cn("st-dot h-1.5 w-full max-w-[22px] rounded-full", stageClass(stageOf(r)))} />
                         ))}
                       </div>
                       <div className="mt-1 hidden min-w-0 space-y-0.5 sm:block">
-                        {res.slice(0, limit).map((r) => <Chip key={r.id} r={r} compact={view !== "semana"} onOpen={setOpenId} />)}
+                        {res.slice(0, limit).map((r) => <Chip key={r.id} r={r} compact={view !== "semana"} onOpen={openRes} />)}
                         {res.length > limit && (
                           <p className="pl-1 text-[11px] font-semibold text-muted-foreground">+{res.length - limit}</p>
                         )}
@@ -493,12 +620,12 @@ export default function Agenda() {
             </div>
           )}
 
-          <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-[12px] font-medium text-muted-foreground">
-            {(["nao_informado", "pendente", "sinal_pago", "pago"] as PaymentStatus[]).map((s) => (
-              <span key={s} className="flex items-center gap-1.5"><i className={cn("h-2 w-2 rounded-full", PAYMENT_TONE[s].dot)} />{PAYMENT_SHORT[s]}</span>
-            ))}
+          <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-[12px] font-medium text-muted-foreground">
+            <span className="flex items-center gap-1.5"><span className="h-3 w-5 rounded-[4px] border border-dashed border-foreground/40" />Tracejado = pré-reserva</span>
+            <span className="flex items-center gap-1.5"><Gift className="h-3 w-3" />Pacote</span>
             <span className="flex items-center gap-1.5"><AlertTriangle className="h-3 w-3 text-destructive" />Conflito</span>
             <span className="flex items-center gap-1.5"><Lock className="h-3 w-3" />Manutenção</span>
+            <span className="ml-auto hidden text-[11.5px] sm:inline">As mesmas cores aparecem no Google Agenda.</span>
           </div>
         </div>
 
@@ -514,7 +641,7 @@ export default function Agenda() {
                   exit={{ opacity: 0, y: -6 }}
                   transition={{ duration: 0.2 }}
                 >
-                  <DayPanel day={selectedDay} price={priceFor(selected)} onOpen={setOpenId} onNew={openNew} onBlock={openBlock} />
+                  <DayPanel day={selectedDay} price={priceFor(selected)} onOpen={openRes} onNew={openNew} onBlock={openBlock} />
                 </motion.div>
               </AnimatePresence>
             </div>
@@ -522,7 +649,7 @@ export default function Agenda() {
         )}
       </div>
 
-      <ReservationSheet reservationId={openId} onClose={() => setOpenId(null)} />
+      <ReservationSheet reservationId={openId} initialTab={openTab} onClose={() => setOpenId(null)} />
       <BlockDialog open={!!blockState} onOpenChange={(o) => !o && setBlockState(null)} date={blockState?.date} block={blockState?.block} />
       <ReservationForm open={formOpen} onOpenChange={setFormOpen} initialDate={newDate ?? undefined} onSaved={(id) => setOpenId(id)} />
     </>

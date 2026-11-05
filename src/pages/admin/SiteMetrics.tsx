@@ -389,15 +389,15 @@ export default function SiteMetrics() {
   const k = m?.kpis;
 
   const switcher = (
-    <div className="inline-flex rounded-full border border-border bg-surface p-1 shadow-card">
+    <div className="isolate inline-flex rounded-full border border-border bg-surface p-1 shadow-card">
       {PERIODS.map((p) => (
         <button
           key={p.id}
           onClick={() => setPeriod(p.id)}
           className={cn("relative h-9 rounded-full px-3.5 text-[14px] font-semibold transition-colors sm:px-4", period === p.id ? "text-espresso-fg dark:text-ink" : "text-foreground/70 hover:text-foreground")}
         >
-          {period === p.id && <motion.span layoutId="metrics-period" className="absolute inset-0 rounded-full bg-espresso dark:bg-gold" transition={{ type: "spring", stiffness: 500, damping: 38 }} />}
-          <span className="relative">{p.label}</span>
+          {period === p.id && <motion.span layoutId="metrics-period" className="absolute inset-0 z-0 rounded-full bg-espresso dark:bg-gold" transition={{ type: "spring", stiffness: 500, damping: 38 }} />}
+          <span className="relative z-10">{p.label}</span>
         </button>
       ))}
     </div>

@@ -29,6 +29,10 @@ export interface ReservationRow {
   remaining: number | null;
   conflicts: number;
   created_at: string;
+  /** Contrato ativo mais recente (null = ainda não gerado). */
+  contract_status?: "aguardando_assinatura" | "assinado" | null;
+  /** Etapa calculada no banco — define a cor na agenda e no Google. */
+  stage?: string | null;
 }
 
 export interface Block {

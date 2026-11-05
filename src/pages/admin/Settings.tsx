@@ -104,7 +104,7 @@ export default function Settings() {
       <div className={cn("gap-6 lg:grid lg:grid-cols-[250px_minmax(0,1fr)]", !explicit && "hidden lg:grid")}>
         {/* Computador: menu de assuntos fixo ao lado */}
         <nav className="hidden lg:block">
-          <div className="sticky top-[84px] space-y-5">
+          <div className="sticky top-[84px] isolate space-y-5">
             {GROUPS.map((g) => (
               <div key={g}>
                 <p className="mb-1.5 px-3 text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">{g}</p>
@@ -115,9 +115,9 @@ export default function Settings() {
                       onClick={() => setTab(id)}
                       className={cn("relative flex h-10 w-full items-center gap-2.5 rounded-xl px-3 text-left text-[14px] font-semibold transition-colors", tab === id ? "text-foreground" : "text-foreground/65 hover:bg-tint/[0.04] hover:text-foreground")}
                     >
-                      {tab === id && <motion.span layoutId="settings-nav" className="absolute inset-0 rounded-xl border border-border bg-surface shadow-card" transition={{ type: "spring", stiffness: 500, damping: 40 }} />}
-                      <Icon className={cn("relative h-[17px] w-[17px]", tab === id ? "text-gold-soft" : "")} strokeWidth={1.8} />
-                      <span className="relative">{label}</span>
+                      {tab === id && <motion.span layoutId="settings-nav" className="absolute inset-0 z-0 rounded-xl border border-border bg-surface shadow-card" transition={{ type: "spring", stiffness: 500, damping: 40 }} />}
+                      <Icon className={cn("relative z-10 h-[17px] w-[17px]", tab === id ? "text-gold-soft" : "")} strokeWidth={1.8} />
+                      <span className="relative z-10">{label}</span>
                     </button>
                   ))}
                 </div>

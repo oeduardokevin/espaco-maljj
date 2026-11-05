@@ -53,18 +53,18 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => 
           <motion.span
             layoutId="side-active"
             transition={SPRING}
-            className="absolute inset-0 rounded-xl bg-gradient-to-r from-gold/25 to-gold/[0.08] ring-1 ring-inset ring-gold/35"
+            className="absolute inset-0 z-0 rounded-xl bg-gradient-to-r from-gold/25 to-gold/[0.08] ring-1 ring-inset ring-gold/35"
           />
         )}
-        {active && <motion.span layoutId="side-bar" transition={SPRING} className="absolute -left-3 top-2 h-7 w-[3px] rounded-r-full bg-gold" />}
-        <Icon className={cn("relative h-[19px] w-[19px] shrink-0", active ? "text-gold-bright" : "")} strokeWidth={active ? 2 : 1.7} />
+        {active && <motion.span layoutId="side-bar" transition={SPRING} className="absolute -left-3 top-2 z-0 h-7 w-[3px] rounded-r-full bg-gold" />}
+        <Icon className={cn("relative z-10 h-[19px] w-[19px] shrink-0", active ? "text-gold-bright" : "")} strokeWidth={active ? 2 : 1.7} />
         <AnimatePresence initial={false}>
           {!collapsed && (
             <motion.span
               initial={{ opacity: 0, x: -6 }}
               animate={{ opacity: 1, x: 0, transition: { delay: 0.08, duration: 0.2 } }}
               exit={{ opacity: 0, x: -6, transition: { duration: 0.1 } }}
-              className="relative truncate"
+              className="relative z-10 truncate"
             >
               {item.label}
             </motion.span>
@@ -110,7 +110,7 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => 
       )}
 
       <LayoutGroup id="sidebar">
-        <nav className="no-scrollbar relative flex-1 overflow-y-auto px-3 pb-3">
+        <nav className="no-scrollbar relative isolate flex-1 overflow-y-auto px-3 pb-3">
           {NAV_GROUPS.map((g, gi) => (
             <div key={g.label} className={cn(gi > 0 && "mt-5")}>
               <AnimatePresence initial={false}>
@@ -258,9 +258,9 @@ function MobileDock() {
     const Icon = item.icon;
     return (
       <NavLink to={item.to} end={item.end} className="relative flex h-[52px] flex-1 flex-col items-center justify-center gap-0.5 rounded-full">
-        {active && <motion.span layoutId="dock-pill" transition={SPRING} className="absolute inset-0 rounded-full bg-espresso dark:bg-gold/90" />}
-        <Icon className={cn("relative h-5 w-5 transition-colors duration-300", active ? "text-gold-bright dark:text-ink" : "text-foreground/65")} strokeWidth={active ? 2.1 : 1.6} />
-        <span className={cn("relative text-[10.5px] font-semibold transition-colors duration-300", active ? "text-espresso-fg dark:text-ink" : "text-foreground/60")}>
+        {active && <motion.span layoutId="dock-pill" transition={SPRING} className="absolute inset-0 z-0 rounded-full bg-espresso dark:bg-gold/90" />}
+        <Icon className={cn("relative z-10 h-5 w-5 transition-colors duration-300", active ? "text-gold-bright dark:text-ink" : "text-foreground/65")} strokeWidth={active ? 2.1 : 1.6} />
+        <span className={cn("relative z-10 text-[10.5px] font-semibold transition-colors duration-300", active ? "text-espresso-fg dark:text-ink" : "text-foreground/60")}>
           {item.short || item.label}
         </span>
       </NavLink>
@@ -279,12 +279,12 @@ function MobileDock() {
       </button>
       <nav className="fixed inset-x-0 z-40 flex justify-center px-4 lg:hidden" style={{ bottom: "calc(var(--safe-bottom) + 12px)" }}>
         <LayoutGroup id="dock">
-          <div className="glass-strong flex w-full max-w-[420px] items-center justify-between rounded-full p-1.5">
+          <div className="glass-strong isolate flex w-full max-w-[420px] items-center justify-between rounded-full p-1.5">
             {primary.map((item) => <Tab key={item.to} item={item} />)}
             <button onClick={() => setMoreOpen(true)} className="relative flex h-[52px] flex-1 flex-col items-center justify-center gap-0.5 rounded-full" aria-label="Mais opções">
-              {moreActive && <motion.span layoutId="dock-pill" transition={SPRING} className="absolute inset-0 rounded-full bg-espresso dark:bg-gold/90" />}
-              <MoreHorizontal className={cn("relative h-5 w-5", moreActive ? "text-gold-bright dark:text-ink" : "text-foreground/65")} />
-              <span className={cn("relative text-[10.5px] font-semibold", moreActive ? "text-espresso-fg dark:text-ink" : "text-foreground/60")}>Mais</span>
+              {moreActive && <motion.span layoutId="dock-pill" transition={SPRING} className="absolute inset-0 z-0 rounded-full bg-espresso dark:bg-gold/90" />}
+              <MoreHorizontal className={cn("relative z-10 h-5 w-5", moreActive ? "text-gold-bright dark:text-ink" : "text-foreground/65")} />
+              <span className={cn("relative z-10 text-[10.5px] font-semibold", moreActive ? "text-espresso-fg dark:text-ink" : "text-foreground/60")}>Mais</span>
             </button>
           </div>
         </LayoutGroup>

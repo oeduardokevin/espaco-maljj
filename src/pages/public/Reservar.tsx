@@ -340,8 +340,8 @@ export default function Reservar() {
                               sel && "text-ink",
                             )}
                           >
-                            {sel && <motion.span layoutId="dia-escolhido" className="glass-gold absolute inset-0 rounded-[14px]" transition={springSnappy} />}
-                            <span className="relative">{format(d, "d")}</span>
+                            {sel && <motion.span layoutId="dia-escolhido" className="glass-gold absolute inset-0 z-0 rounded-[14px]" transition={springSnappy} />}
+                            <span className="relative z-10">{format(d, "d")}</span>
                             {st === "ocupado" && <i className="absolute bottom-1.5 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-destructive" />}
                             {holiday && free && !sel && <i className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-gold" />}
                             {pkg && !sel && <Gift className="absolute right-1 top-1 h-3 w-3 text-gold-soft" />}
@@ -418,8 +418,8 @@ export default function Reservar() {
                         onClick={() => setSlot(s)}
                         className={cn("relative h-14 rounded-2xl border text-[16px] font-bold", slot === s ? "border-transparent text-ink" : "border-border bg-tint/[0.02] hover:border-gold/50")}
                       >
-                        {slot === s && <motion.span layoutId="faixa-escolhida" className="glass-gold absolute inset-0 rounded-2xl" transition={springSnappy} />}
-                        <span className="relative">{timeSlotLabel(s)}</span>
+                        {slot === s && <motion.span layoutId="faixa-escolhida" className="glass-gold absolute inset-0 z-0 rounded-2xl" transition={springSnappy} />}
+                        <span className="relative z-10">{timeSlotLabel(s)}</span>
                       </motion.button>
                     ))}
                   </div>

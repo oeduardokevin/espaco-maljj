@@ -7,7 +7,7 @@ import { monthRange } from "@/lib/finance";
 const RES_COLS =
   "id, client_id, client_name, client_phone, client_email, client_cpf, event_date, event_date_end, kind, time_slot, " +
   "addon_gas, addon_fliperama, base_value, addons_value, total_value, deposit_percent, status, payment_status, " +
-  "source, notes, remaining_due_date, hold_until, paid_total, remaining, conflicts, created_at";
+  "source, notes, remaining_due_date, hold_until, paid_total, remaining, conflicts, created_at, contract_status, stage";
 
 function must<T>(res: { data: T | null; error: { message: string } | null }): T {
   if (res.error) throw new Error(res.error.message);

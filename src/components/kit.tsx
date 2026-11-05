@@ -3,7 +3,7 @@
  * ter uma cara só. Paleta: creme + café escuro + dourado, com cores de situação
  * (verde = pago/ok, âmbar = atenção, tijolo = atraso/excluir, azul-aço = informação).
  */
-import { forwardRef } from "react";
+import { forwardRef, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { ArrowUpRight, ChevronRight, type LucideIcon } from "lucide-react";
@@ -94,37 +94,90 @@ export function PanelLink({ to, children, onClick }: { to?: string; children: Re
 
 /* ── Abas em pílula com a "gota" dourada que desliza ───────────────────── */
 export function Segmented<T extends string>({
-  value, onChange, options, layoutId, size = "md", className,
+  value, onChange, options, size = "md", className,
 }: {
-  value: T; onChange: (v: T) => void; layoutId: string; size?: "sm" | "md"; className?: string;
+  value: T; onChange: (v: T) => void; layoutId?: string; size?: "sm" | "md"; className?: string;
   options: { id: T; label: React.ReactNode; icon?: LucideIcon; count?: number }[];
 }) {
+  // Uma única pílula medida a partir do botão ativo. Por cima, uma cópia clara dos
+  // rótulos recortada no formato da pílula: o texto troca de cor exatamente onde a
+  // pílula passa, sem piscar nem "engolir" as abas vizinhas.
+  const wrap = useRef<HTMLDivElement>(null);
+  const btns = useRef<Partial<Record<T, HTMLButtonElement | null>>>({});
+  const [box, setBox] = useState<{ x: number; w: number; W: number } | null>(null);
+  useLayoutEffect(() => {
+    const measure = () => {
+      const b = btns.current[value];
+      const W = wrap.current?.clientWidth ?? 0;
+      if (b && W) setBox((cur) => (cur && cur.x === b.offsetLeft && cur.w === b.offsetWidth && cur.W === W ? cur : { x: b.offsetLeft, w: b.offsetWidth, W }));
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    if (wrap.current) ro.observe(wrap.current);
+    Object.values(btns.current).forEach((b) => b && ro.observe(b as Element));
+    return () => ro.disconnect();
+  }, [value, options]);
+
+  const spring = { type: "spring", stiffness: 480, damping: 42, mass: 0.8 } as const;
+  const btnCls = cn(
+    "flex items-center gap-1.5 whitespace-nowrap rounded-full font-semibold",
+    size === "sm" ? "h-8 px-3 text-[13px]" : "h-9 px-3.5 text-[14px] sm:px-4",
+  );
+  const content = (o: (typeof options)[number], light: boolean) => (
+    <>
+      {o.icon && <o.icon className={cn("h-4 w-4", light && "text-gold-bright dark:text-ink")} />}
+      <span>{o.label}</span>
+      {o.count != null && (
+        <span className={cn("tabular rounded-full px-1.5 text-[11.5px] leading-[18px]", light ? "bg-white/15 dark:bg-black/15" : "bg-tint/[0.07]")}>{o.count}</span>
+      )}
+    </>
+  );
+  const clip = box ? `inset(0px ${box.W - box.x - box.w}px 0px ${box.x}px round 999px)` : undefined;
+
   return (
     <div className={cn("no-scrollbar -mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0", className)}>
-      <div role="tablist" className="inline-flex gap-0.5 rounded-full border border-border bg-surface p-1 shadow-card">
-        {options.map(({ id, label, icon: Icon, count }) => {
-          const on = value === id;
+      <div ref={wrap} role="tablist" className="relative isolate inline-flex gap-0.5 rounded-full border border-border bg-surface p-1 shadow-card">
+        {box && (
+          <motion.span
+            aria-hidden
+            className="pointer-events-none absolute bottom-1 left-0 top-1 z-0 rounded-full bg-espresso shadow-[0_6px_16px_-8px_rgb(var(--shadow-rgb)/0.7)] dark:bg-gold/90"
+            initial={false}
+            animate={{ x: box.x, width: box.w }}
+            transition={spring}
+          />
+        )}
+        {options.map((o) => {
+          const on = value === o.id;
           return (
             <button
-              key={id}
+              key={o.id}
+              ref={(el) => { btns.current[o.id] = el; }}
+              type="button"
               role="tab"
               aria-selected={on}
-              onClick={() => onChange(id)}
+              onClick={() => onChange(o.id)}
               className={cn(
-                "relative flex items-center gap-1.5 whitespace-nowrap rounded-full font-semibold transition-colors",
-                size === "sm" ? "h-8 px-3 text-[13px]" : "h-9 px-3.5 text-[14px] sm:px-4",
-                on ? "text-espresso-fg" : "text-foreground/65 hover:text-foreground",
+                btnCls, "relative z-10 transition-colors duration-200",
+                box ? "text-foreground/65 hover:text-foreground" : on ? "bg-espresso text-espresso-fg dark:bg-gold/90 dark:text-ink" : "text-foreground/65",
               )}
             >
-              {on && <motion.span layoutId={layoutId} className="absolute inset-0 rounded-full bg-espresso shadow-[0_6px_16px_-8px_rgb(var(--shadow-rgb)/0.7)] dark:bg-gold/90" transition={{ type: "spring", stiffness: 520, damping: 40 }} />}
-              {Icon && <Icon className={cn("relative h-4 w-4", on ? "text-gold-bright dark:text-ink" : "")} />}
-              <span className={cn("relative", on && "dark:text-ink")}>{label}</span>
-              {count != null && (
-                <span className={cn("relative tabular rounded-full px-1.5 text-[11.5px] leading-[18px]", on ? "bg-white/15 dark:bg-black/15 dark:text-ink" : "bg-tint/[0.07]")}>{count}</span>
-              )}
+              {content(o, !box && on)}
             </button>
           );
         })}
+        {/* Camada clara, visível só dentro da pílula */}
+        {box && (
+          <motion.div
+            aria-hidden
+            className="pointer-events-none absolute inset-0 z-20 flex gap-0.5 p-1 text-espresso-fg dark:text-ink"
+            initial={false}
+            animate={{ clipPath: clip }}
+            transition={spring}
+          >
+            {options.map((o) => <span key={o.id} className={btnCls}>{content(o, true)}</span>)}
+          </motion.div>
+        )}
       </div>
     </div>
   );

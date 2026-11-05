@@ -114,11 +114,11 @@ export function EntryDialog({ edit, onClose }: { edit: EntryEdit | null; onClose
           </DialogDescription>
         </div>
 
-        <div className="glass relative grid grid-cols-2 rounded-full p-1">
+        <div className="glass relative isolate grid grid-cols-2 rounded-full p-1">
           {(["despesa", "entrada"] as const).map((k) => (
             <button key={k} type="button" onClick={() => setKind(k)} className={cn("relative flex h-10 items-center justify-center gap-1.5 rounded-full text-[14px] font-semibold", kind === k ? "text-ink" : "text-foreground/70")}>
-              {kind === k && <motion.span layoutId="entry-kind" className="glass-gold absolute inset-0 rounded-full" transition={{ type: "spring", stiffness: 500, damping: 38 }} />}
-              <span className="relative flex items-center gap-1.5">
+              {kind === k && <motion.span layoutId="entry-kind" className="glass-gold absolute inset-0 z-0 rounded-full" transition={{ type: "spring", stiffness: 500, damping: 38 }} />}
+              <span className="relative z-10 flex items-center gap-1.5">
                 {k === "despesa" ? <ArrowUpRight className="h-4 w-4" /> : <ArrowDownLeft className="h-4 w-4" />}
                 {k === "despesa" ? "Despesa" : "Entrada"}
               </span>

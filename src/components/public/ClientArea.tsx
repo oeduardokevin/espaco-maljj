@@ -293,9 +293,9 @@ export function ClientArea({
                             onClick={() => { setMode(o.id); if (o.id === "outro" && !custom && remaining) setCustom(""); }}
                             className={cn("relative rounded-2xl border px-3 py-3 text-left duration-200", on ? "border-gold/60 text-ink" : "border-border bg-tint/[0.03] hover:border-gold/40")}
                           >
-                            {on && <motion.span layoutId="valor-pagar" className="glass-gold absolute inset-0 rounded-2xl" transition={springSnappy} />}
-                            <span className={cn("relative block text-[12px] font-semibold leading-tight", on ? "text-ink/75" : "text-muted-foreground")}>{o.label}</span>
-                            <span className="relative mt-1 block tabular text-[14.5px] font-bold leading-tight">{o.value}</span>
+                            {on && <motion.span layoutId="valor-pagar" className="glass-gold absolute inset-0 z-0 rounded-2xl" transition={springSnappy} />}
+                            <span className={cn("relative z-10 block text-[12px] font-semibold leading-tight", on ? "text-ink/75" : "text-muted-foreground")}>{o.label}</span>
+                            <span className="relative z-10 mt-1 block tabular text-[14.5px] font-bold leading-tight">{o.value}</span>
                           </motion.button>
                         );
                       })}
