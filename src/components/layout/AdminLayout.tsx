@@ -13,6 +13,7 @@ import { GoogleAlert } from "./GoogleAlert";
 import { NotificationBell, useNotificationsRealtime } from "./NotificationBell";
 import { ReservationSheet } from "@/components/reservations/ReservationSheet";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { OnboardingHost } from "@/components/onboarding/Onboarding";
 
 const SPRING = { type: "spring", stiffness: 520, damping: 40, mass: 0.9 } as const;
 
@@ -280,6 +281,7 @@ export default function AdminLayout() {
 
       <MobileDock />
       <ReservationFromLink />
+      <OnboardingHost />
     </div>
   );
 }

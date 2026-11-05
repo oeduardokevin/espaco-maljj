@@ -77,3 +77,18 @@ export async function sendTestPush(): Promise<{ sent: number; devices: number }>
   if (error) throw error;
   return data as { sent: number; devices: number };
 }
+
+/** Mostra um aviso só neste aparelho, sem passar pelo servidor (confere permissão e service worker). */
+export async function testHere(): Promise<string | null> {
+  if (!pushSupported()) return "Este aparelho não aceita notificações por aqui.";
+  if (Notification.permission !== "granted") return "Este aparelho ainda não deu permissão para notificações.";
+  const reg = await swRegistration();
+  await reg.showNotification("Teste deste aparelho", {
+    body: "Se você está vendo isto, as notificações aparecem aqui.",
+    icon: "/icons/icon-192.png",
+    badge: "/icons/icon-192.png",
+    tag: "teste-local",
+    data: { url: "/admin/configuracoes?aba=avisos" },
+  });
+  return null;
+}

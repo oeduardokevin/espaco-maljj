@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { BellOff, BellRing, Laptop, Loader2, Send, Share, Smartphone, SquarePlus, Trash2 } from "lucide-react";
+import { BellOff, BellRing, FlaskConical, Laptop, Loader2, MonitorSmartphone, Send, Share, Smartphone, SquarePlus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { usePushDevices } from "@/data/queries";
-import { currentSubscription, disablePush, enablePush, isIOS, isStandalone, pushSupported, sendTestPush } from "@/lib/push";
+import { currentSubscription, disablePush, enablePush, isIOS, isStandalone, pushSupported, sendTestPush, testHere } from "@/lib/push";
+import { openTour } from "@/components/onboarding/tour";
 import { cn } from "@/lib/utils";
 import { SettingsSection } from "./SettingsSection";
 
@@ -26,7 +27,8 @@ export function NotificationSettings() {
   const qc = useQueryClient();
   const { data: devices } = usePushDevices();
   const [here, setHere] = useState<string | null | undefined>(undefined);
-  const [busy, setBusy] = useState<"on" | "off" | "test" | null>(null);
+  const [busy, setBusy] = useState<"on" | "off" | "test" | "here" | null>(null);
+  const [last, setLast] = useState<{ ok: boolean; text: string } | null>(null);
   const perm = typeof Notification !== "undefined" ? Notification.permission : "default";
   const iosNeedsInstall = isIOS() && !isStandalone();
 
@@ -61,13 +63,33 @@ export function NotificationSettings() {
 
   async function test() {
     setBusy("test");
+    setLast(null);
     try {
       const r = await sendTestPush();
-      if (!r.devices) toast.error("Nenhum aparelho seu está cadastrado.");
-      else if (!r.sent) toast.error("O aviso não chegou a nenhum aparelho. Ligue de novo as notificações.");
-      else toast.success(`Aviso de teste enviado para ${r.sent} ${r.sent === 1 ? "aparelho" : "aparelhos"}.`);
+      const text = !r.devices
+        ? "Nenhum aparelho seu está cadastrado. Ligue as notificações em pelo menos um aparelho."
+        : !r.sent
+          ? "O aviso não chegou a nenhum aparelho. Desligue e ligue de novo as notificações no aparelho."
+          : `Enviado para ${r.sent} de ${r.devices} ${r.devices === 1 ? "aparelho" : "aparelhos"}. Confira se a notificação apareceu.`;
+      setLast({ ok: !!r.sent, text });
+      if (r.sent) toast.success("Notificação de teste enviada."); else toast.error(text);
+      qc.invalidateQueries({ queryKey: ["push-devices"] });
     } catch {
+      setLast({ ok: false, text: "Não foi possível enviar o teste. Verifique a internet e tente de novo." });
       toast.error("Não foi possível enviar o teste.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function testLocal() {
+    setBusy("here");
+    setLast(null);
+    try {
+      const err = await testHere();
+      setLast(err ? { ok: false, text: err } : { ok: true, text: "Aviso mostrado neste aparelho. Se ele não apareceu, confira se o modo Não Perturbe/Foco está ligado." });
+    } catch {
+      setLast({ ok: false, text: "Este aparelho não conseguiu mostrar o aviso." });
     } finally {
       setBusy(null);
     }
@@ -87,8 +109,9 @@ export function NotificationSettings() {
             <ol className="space-y-1.5 text-muted-foreground">
               <li className="flex items-center gap-2"><Share className="h-4 w-4 shrink-0 text-gold-soft" /> 1. No Safari, toque em <b className="text-foreground">Compartilhar</b>.</li>
               <li className="flex items-center gap-2"><SquarePlus className="h-4 w-4 shrink-0 text-gold-soft" /> 2. Toque em <b className="text-foreground">Adicionar à Tela de Início</b>.</li>
-              <li className="flex items-center gap-2"><Smartphone className="h-4 w-4 shrink-0 text-gold-soft" /> 3. Abra o painel pelo ícone e volte aqui para ligar.</li>
+              <li className="flex items-center gap-2"><Smartphone className="h-4 w-4 shrink-0 text-gold-soft" /> 3. Abra o painel pelo ícone Maljj: o passo a passo para permitir as notificações aparece sozinho.</li>
             </ol>
+            <Button variant="outline" size="sm" className="mt-3" onClick={() => openTour("instalar")}><MonitorSmartphone /> Ver o passo a passo completo</Button>
           </div>
         ) : !pushSupported() ? (
           <p className="text-[14px] text-muted-foreground">Este navegador não aceita notificações. No computador, use o Chrome ou o Edge; no celular, o Chrome (Android) ou o app instalado (iPhone).</p>
@@ -103,7 +126,6 @@ export function NotificationSettings() {
             <div className="flex flex-wrap gap-2">
               {active ? (
                 <>
-                  <Button variant="outline" onClick={test} disabled={!!busy}>{busy === "test" ? <Loader2 className="animate-spin" /> : <Send />} Enviar teste</Button>
                   <Button variant="ghost" onClick={off} disabled={!!busy} className="text-muted-foreground">{busy === "off" ? <Loader2 className="animate-spin" /> : <BellOff />} Desligar</Button>
                 </>
               ) : (
@@ -112,6 +134,32 @@ export function NotificationSettings() {
             </div>
           </div>
         )}
+
+        <div className="mt-5 rounded-2xl border border-border p-4">
+          <div className="flex items-start gap-3">
+            <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gold/10 text-gold-soft"><FlaskConical className="h-[18px] w-[18px]" /></div>
+            <div className="min-w-0 flex-1">
+              <p className="font-bold">Testar notificações</p>
+              <p className="text-[13px] text-muted-foreground">
+                Manda um aviso de teste para {devices?.length === 1 ? "o seu aparelho ligado" : devices?.length ? `os seus ${devices.length} aparelhos ligados` : "os seus aparelhos ligados"}. Só você recebe.
+              </p>
+            </div>
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button onClick={test} disabled={!!busy || !devices?.length}>
+              {busy === "test" ? <Loader2 className="animate-spin" /> : <Send />} Enviar notificação de teste
+            </Button>
+            {pushSupported() && perm === "granted" && (
+              <Button variant="outline" onClick={testLocal} disabled={!!busy}>
+                {busy === "here" ? <Loader2 className="animate-spin" /> : <BellRing />} Testar só neste aparelho
+              </Button>
+            )}
+          </div>
+          {!devices?.length && <p className="mt-2 text-[13px] text-muted-foreground">Ligue as notificações em pelo menos um aparelho para poder testar.</p>}
+          {last && (
+            <p role="status" className={cn("mt-3 rounded-xl px-3 py-2 text-[13px] font-medium", last.ok ? "bg-success/10 text-success" : "bg-destructive/10 text-destructive")}>{last.text}</p>
+          )}
+        </div>
 
         {(devices?.length ?? 0) > 0 && (
           <div className="mt-5">

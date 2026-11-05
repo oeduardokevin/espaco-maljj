@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Loader2, KeyRound, UserRound, Palette, Sun, Moon, CalendarCog, Banknote, FileText, BellRing, CalendarSync, DatabaseBackup } from "lucide-react";
+import { Loader2, KeyRound, UserRound, Palette, Sun, Moon, CalendarCog, Banknote, FileText, BellRing, CalendarSync, DatabaseBackup, Compass, PlayCircle, MonitorSmartphone } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -17,6 +17,7 @@ import { ContractTemplateSettings } from "@/components/settings/ContractTemplate
 import { GoogleCalendarSettings } from "@/components/settings/GoogleCalendarSettings";
 import { BackupSettings } from "@/components/settings/BackupSettings";
 import { NotificationSettings } from "@/components/settings/NotificationSettings";
+import { openTour } from "@/components/onboarding/tour";
 
 const TABS = [
   { id: "conta", label: "Conta", icon: UserRound },
@@ -128,6 +129,18 @@ export default function Settings() {
             {changedAt ? `Última troca em ${changedAt}.` : "Defina uma senha só sua."}
           </p>
           <ChangePasswordForm onDone={refreshProfile} />
+        </Section>
+      </div>
+
+      <div className="mt-3">
+        <Section icon={Compass} title="Apresentação do sistema">
+          <p className="mb-4 text-sm text-muted-foreground">
+            O passo a passo que aparece no primeiro acesso: o que cada área faz, como instalar o app no celular e como permitir as notificações.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={() => openTour()}><PlayCircle /> Ver apresentação</Button>
+            <Button variant="ghost" onClick={() => openTour("instalar")}><MonitorSmartphone /> Como instalar no celular</Button>
+          </div>
         </Section>
       </div>
 

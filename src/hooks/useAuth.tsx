@@ -12,6 +12,8 @@ export interface Profile {
   role: Role;
   must_change_password: boolean;
   password_changed_at: string | null;
+  /** Quando terminou a apresentação do sistema (nulo = mostra no próximo acesso). */
+  tour_done_at: string | null;
 }
 
 interface AuthState {
@@ -32,7 +34,7 @@ async function fetchProfile(userId: string): Promise<Profile | null> {
   return sharedRequest(`profile:${userId}`, async () => {
     const { data } = await supabase
       .from("profiles")
-      .select("id, email, full_name, role, must_change_password, password_changed_at")
+      .select("id, email, full_name, role, must_change_password, password_changed_at, tour_done_at")
       .eq("id", userId)
       .maybeSingle();
     return (data as Profile | null) ?? null;
