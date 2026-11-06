@@ -31,6 +31,13 @@ export async function resolveConflict(keepId: string): Promise<number> {
   return Number(data ?? 0);
 }
 
+/** Contrato assinado e a reserva mudou: cancela o anterior e gera um novo com os dados atuais. */
+export async function reissueContract(reservationId: string): Promise<string> {
+  const { data, error } = await supabase.rpc("reissue_contract" as never, { p_reservation: reservationId } as never);
+  if (error) throw error;
+  return String(data);
+}
+
 /** Marca que o pedido de avaliação no Google já foi enviado para esta reserva. */
 export async function markReviewRequested(id: string) {
   const { error } = await supabase.from("reservations").update({ review_requested_at: new Date().toISOString() } as never).eq("id", id);

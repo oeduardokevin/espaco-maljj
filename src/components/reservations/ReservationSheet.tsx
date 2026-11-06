@@ -17,7 +17,7 @@ import { daysBetween, dueDate } from "@/lib/finance";
 import { todayISO } from "@/lib/dates";
 import { KeepReservationDialog } from "./KeepReservationDialog";
 import { googleWriteReviewUrl } from "@/lib/google";
-import { cancelReservation, contractLink, dbError, markReviewRequested, deletePayment, generateContract, readReceipt, receiptUrl, rejectReceipt } from "@/data/actions";
+import { cancelReservation, contractLink, dbError, markReviewRequested, reissueContract, deletePayment, generateContract, readReceipt, receiptUrl, rejectReceipt } from "@/data/actions";
 import { ReceiptAiBadge, ReceiptAiDetails } from "./ReceiptAi";
 import {
   KIND_LABEL, PAYMENT_SHORT, PAYMENT_TONE, brl, dateBR, firstWord, formatPhone, periodLong, periodShort, spanDays, timeSlotLabel, waLink,
@@ -95,6 +95,17 @@ export function ReservationSheet({ reservationId, onClose, initialTab = "evento"
     setBusy("contract");
     try { await generateContract(r.id); await refresh(); toast.success("Contrato gerado."); }
     catch (e) { toast.error(dbError(e, "Não foi possível gerar o contrato.")); }
+    finally { setBusy(null); }
+  }
+
+  const [confirmReissue, setConfirmReissue] = useState(false);
+  async function newContract() {
+    if (!r) return;
+    if (!confirmReissue) { setConfirmReissue(true); window.setTimeout(() => setConfirmReissue(false), 5000); return; }
+    setConfirmReissue(false);
+    setBusy("contract");
+    try { await reissueContract(r.id); await refresh(); toast.success("Novo contrato gerado. Envie para a cliente assinar de novo."); }
+    catch (e) { toast.error(dbError(e, "Não foi possível gerar o novo contrato.")); }
     finally { setBusy(null); }
   }
 
@@ -325,6 +336,14 @@ export function ReservationSheet({ reservationId, onClose, initialTab = "evento"
                               )}
                               {contract.status !== "assinado" && <Button variant="ghost" onClick={copyLink} className="w-full sm:col-span-2"><Copy /> Copiar link para assinatura</Button>}
                             </div>
+                            {contract.status === "assinado" && r.status !== "cancelada" && (
+                              <div className="mt-3 rounded-xl border border-border bg-tint/[0.03] p-3 text-[13px]">
+                                <p className="text-muted-foreground">Mudou a data, o horário ou o valor depois da assinatura? Gere um novo contrato com os dados atuais; o assinado fica guardado.</p>
+                                <Button variant="outline" size="sm" onClick={newContract} disabled={busy === "contract"} className={cn("mt-2 w-full sm:w-auto", confirmReissue && "border-warning text-warning")}>
+                                  {busy === "contract" ? <Loader2 className="animate-spin" /> : <FilePlus2 />} {confirmReissue ? "Toque de novo para confirmar" : "Gerar novo contrato"}
+                                </Button>
+                              </div>
+                            )}
                           </>
                         ) : r.status !== "cancelada" ? (
                           <Button onClick={makeContract} disabled={busy === "contract"} className="w-full">

@@ -18,6 +18,8 @@ import { addDays, dbError, generateContract, priceFor, saveReservation } from "@
 import { brl, formatCpf, formatPhone, timeSlotLabel } from "@/lib/format";
 import { cpfValid, onlyDigits } from "@/lib/masks";
 import { cn } from "@/lib/utils";
+
+const addDaysISO = (iso: string, n: number) => { const d = new Date(iso + "T12:00:00"); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
 import type { Client, ReservationRow } from "@/lib/types";
 import { MoneyInput } from "@/components/form/MoneyInput";
 import { moneyInput, parseMoney } from "@/lib/masks";
@@ -169,6 +171,12 @@ export function ReservationForm({
       if (makeContract && !editing) await generateContract(id);
       await Promise.all(["calendar", "reservations", "reservation", "clients", "client-res", "reservation-extras", "contracts"].map((k) => qc.invalidateQueries({ queryKey: [k] })));
       toast.success(editing ? "Reserva atualizada." : makeContract ? "Reserva criada e contrato gerado." : "Reserva criada.");
+      if (editing?.contract_status === "assinado") {
+        const newEnd = kind === "diaria" ? (days > 1 ? addDaysISO(date, days - 1) : null) : addDaysISO(date, 1);
+        const changed = date !== editing.event_date || (newEnd ?? null) !== (editing.event_date_end ?? null) || (kind === "diaria" ? slot : null) !== editing.time_slot
+          || Number(finalTotal ?? 0) !== Number(editing.total_value ?? 0) || gas !== editing.addon_gas || flip !== editing.addon_fliperama;
+        if (changed) toast.warning("O contrato assinado ficou com os dados antigos. Na ficha, aba Contrato, toque em Gerar novo contrato.", { duration: 9000 });
+      }
       onSaved?.(id);
       onOpenChange(false);
     } catch (e) {
@@ -187,7 +195,11 @@ export function ReservationForm({
             <div>
               <DialogTitle className="text-[22px] font-bold text-espresso-fg">{editing ? "Editar reserva" : "Nova reserva"}</DialogTitle>
               <DialogDescription className="text-[13.5px] text-espresso-muted">
-                {editing ? "Se o contrato ainda não foi assinado, ele é atualizado junto." : "Uma ou várias diárias seguidas no mesmo contrato."}
+                {editing
+                  ? editing.contract_status === "assinado"
+                    ? "Contrato já assinado: se mudar data ou valor, gere um novo contrato na aba Contrato."
+                    : "Se o contrato ainda não foi assinado, ele é atualizado junto."
+                  : "Uma ou várias diárias seguidas no mesmo contrato."}
               </DialogDescription>
             </div>
           </div>
