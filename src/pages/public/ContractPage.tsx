@@ -459,7 +459,7 @@ export default function ContractPage() {
 
       {/* Contrato completo */}
       <Dialog open={fullOpen} onOpenChange={setFullOpen}>
-        <DialogContent className="sm:max-w-2xl">
+        <DialogContent className="sm:max-w-2xl" hideClose>
           <div className="flex items-start justify-between gap-3">
             <div>
               <DialogTitle className="font-display text-[22px] font-semibold">Contrato completo</DialogTitle>

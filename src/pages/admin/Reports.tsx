@@ -9,7 +9,7 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/button";
 import { shiftMonth, thisMonth } from "@/lib/finance";
 import { monthLabel } from "@/lib/format";
-import { accountantCsv, accountantPdf, financePdf, futureCsv, futurePdf } from "@/lib/reportsPdf";
+import { accountantPdf, accountantXlsx, financePdf, futurePdf, futureXlsx } from "@/lib/reportsPdf";
 
 type Job = "contador-pdf" | "contador-csv" | "futuras-pdf" | "futuras-csv" | "financeiro-pdf";
 
@@ -38,12 +38,12 @@ export default function Reports() {
     {
       icon: Landmark,
       title: "Relatório para o contador",
-      text: "Do dia 1 ao último dia do mês: nome, CPF, endereço, e-mail, telefone, data da locação e valor pago no dia (sinal e demais pagamentos), com o total.",
+      text: "Fechamento do mês para o Simples Nacional: todas as festas do mês com nome, CPF, endereço e contato (para a nota fiscal), o que entrou no mês (Pix e dinheiro), outras entradas e despesas — com a receita pelos regimes de caixa e de competência.",
       extra: <MonthPicker ym={ymA} onChange={setYmA} />,
       actions: (
         <>
           <Button onClick={() => run("contador-pdf", () => accountantPdf(ymA))} disabled={!!busy}>{spin("contador-pdf") ?? <FileDown />} PDF</Button>
-          <Button variant="outline" onClick={() => run("contador-csv", () => accountantCsv(ymA))} disabled={!!busy}>{spin("contador-csv") ?? <FileSpreadsheet />} Planilha</Button>
+          <Button variant="outline" onClick={() => run("contador-csv", () => accountantXlsx(ymA))} disabled={!!busy}>{spin("contador-csv") ?? <FileSpreadsheet />} Excel</Button>
         </>
       ),
     },
@@ -55,7 +55,7 @@ export default function Reports() {
       actions: (
         <>
           <Button onClick={() => run("futuras-pdf", futurePdf)} disabled={!!busy}>{spin("futuras-pdf") ?? <FileDown />} PDF</Button>
-          <Button variant="outline" onClick={() => run("futuras-csv", futureCsv)} disabled={!!busy}>{spin("futuras-csv") ?? <FileSpreadsheet />} Planilha</Button>
+          <Button variant="outline" onClick={() => run("futuras-csv", futureXlsx)} disabled={!!busy}>{spin("futuras-csv") ?? <FileSpreadsheet />} Excel</Button>
         </>
       ),
     },

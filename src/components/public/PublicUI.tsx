@@ -84,7 +84,7 @@ export function ActionCard({
 export function MapSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-lg sm:p-0">
+      <DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-lg sm:p-0" hideClose>
         <div className="flex items-center justify-between px-5 pb-3 pt-6 sm:pt-5">
           <div>
             <DialogTitle className="font-display text-[22px] font-semibold">Onde ficamos</DialogTitle>

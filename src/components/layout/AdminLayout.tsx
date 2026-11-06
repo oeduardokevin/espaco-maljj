@@ -1,7 +1,7 @@
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { AnimatePresence, motion, LayoutGroup } from "framer-motion";
-import { CalendarPlus, LogOut, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Plus, Search } from "lucide-react";
+import { AnimatePresence, motion, LayoutGroup, animate, useMotionTemplate, useMotionValue } from "framer-motion";
+import { CalendarPlus, LogOut, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Plus, Search, UserPlus, type LucideIcon } from "lucide-react";
 import { Logo, Mark } from "@/components/brand/Logo";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -242,6 +242,20 @@ function MobileTopBar() {
 }
 
 /* ── Celular: dock flutuante + botão de nova reserva ───────────────────── */
+// Posição da pílula guardada fora do componente: se a barra for montada de novo,
+// ela continua de onde estava em vez de "nascer" na primeira aba.
+let dockMemo: { l: number; r: number } | null = null;
+
+/** O que o botão + faz em cada aba (sem entrada = botão escondido). */
+function useFabAction(pathname: string, navigate: ReturnType<typeof useNavigate>): { label: string; icon: LucideIcon; run: () => void } | null {
+  if (pathname === "/admin" || pathname.startsWith("/admin/agenda") || pathname.startsWith("/admin/contratos")) {
+    return { label: "Nova reserva", icon: Plus, run: () => openNewReservation() };
+  }
+  if (pathname.startsWith("/admin/clientes")) return { label: "Novo cliente", icon: UserPlus, run: () => navigate("/admin/clientes?novo=cliente") };
+  if (pathname.startsWith("/admin/financeiro")) return { label: "Lançar despesa ou entrada", icon: Plus, run: () => navigate("/admin/financeiro?novo=despesa") };
+  return null;
+}
+
 function MobileDock() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
@@ -249,45 +263,127 @@ function MobileDock() {
   const [moreOpen, setMoreOpen] = useState(false);
   const primary = NAV.filter((n) => MOBILE_PRIMARY.includes(n.to));
   const secondary = NAV.filter((n) => !MOBILE_PRIMARY.includes(n.to));
-  const moreActive = secondary.some((n) => isActive(pathname, n));
+  const moreActive = secondary.some((n) => isActive(pathname, n)) || pathname.startsWith(SETTINGS_ITEM.to);
+  const fab = useFabAction(pathname, navigate);
 
   useEffect(() => setMoreOpen(false), [pathname]);
 
-  const Tab = ({ item }: { item: NavItem }) => {
-    const active = isActive(pathname, item);
-    const Icon = item.icon;
-    return (
-      <NavLink to={item.to} end={item.end} className="relative flex h-[52px] flex-1 flex-col items-center justify-center gap-0.5 rounded-full">
-        {active && <motion.span layoutId="dock-pill" transition={SPRING} className="absolute inset-0 z-0 rounded-full bg-espresso dark:bg-gold/90" />}
-        <Icon className={cn("relative z-10 h-5 w-5 transition-colors duration-300", active ? "text-gold-bright dark:text-ink" : "text-foreground/65")} strokeWidth={active ? 2.1 : 1.6} />
-        <span className={cn("relative z-10 text-[10.5px] font-semibold transition-colors duration-300", active ? "text-espresso-fg dark:text-ink" : "text-foreground/60")}>
-          {item.short || item.label}
-        </span>
-      </NavLink>
-    );
-  };
+  // Índice da aba ativa: as principais e, por último, "Mais".
+  const idx = (() => {
+    const i = primary.findIndex((n) => isActive(pathname, n));
+    return i >= 0 ? i : moreActive ? primary.length : -1;
+  })();
+
+  // Pílula "líquida": a borda da frente corre mais rápido que a de trás, então ela
+  // estica ao passar pelas abas do caminho e se recolhe ao chegar.
+  const bar = useRef<HTMLDivElement>(null);
+  const items = useRef<(HTMLElement | null)[]>([]);
+  const l = useMotionValue(dockMemo?.l ?? 0);
+  const r = useMotionValue(dockMemo?.r ?? 0);
+  const [ready, setReady] = useState(!!dockMemo);
+  const clip = useMotionTemplate`inset(6px ${r}px 6px ${l}px round 999px)`;
+
+  useLayoutEffect(() => {
+    const el = items.current[idx];
+    const box = bar.current;
+    if (!el || !box) return;
+    const nl = el.offsetLeft;
+    const nr = box.clientWidth - (el.offsetLeft + el.offsetWidth);
+    dockMemo = { l: nl, r: nr };
+    if (!ready || (l.get() === 0 && r.get() === 0)) { l.set(nl); r.set(nr); setReady(true); return; }
+    const right = nl > l.get();
+    const lead = { type: "spring", stiffness: 340, damping: 34, mass: 0.8 } as const;
+    const tail = { type: "spring", stiffness: 150, damping: 24, mass: 1 } as const;
+    const a = animate(l, nl, right ? tail : lead);
+    const b = animate(r, nr, right ? lead : tail);
+    return () => { a.stop(); b.stop(); };
+  }, [idx]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Girar o celular / mudar o tamanho: só reposiciona, sem animar.
+  useEffect(() => {
+    const box = bar.current;
+    if (!box || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => {
+      const el = items.current[idx];
+      if (!el) return;
+      const nl = el.offsetLeft, nr = box.clientWidth - (el.offsetLeft + el.offsetWidth);
+      l.set(nl); r.set(nr); dockMemo = { l: nl, r: nr };
+    });
+    ro.observe(box);
+    return () => ro.disconnect();
+  }, [idx, l, r]);
+
+  const cells = [
+    ...primary.map((item) => ({ key: item.to, icon: item.icon, label: item.short || item.label, item })),
+    { key: "mais", icon: MoreHorizontal, label: "Mais", item: null as NavItem | null },
+  ];
+  const cellCls = "relative flex h-[52px] flex-1 flex-col items-center justify-center gap-0.5 rounded-full";
 
   return (
     <>
-      <button
-        onClick={() => openNewReservation()}
-        className="glass-gold fixed right-4 z-40 grid h-14 w-14 place-items-center rounded-full active:scale-95 lg:hidden"
-        style={{ bottom: "calc(var(--safe-bottom) + 86px)" }}
-        aria-label="Nova reserva"
-      >
-        <Plus className="h-6 w-6" strokeWidth={2.4} />
-      </button>
+      <AnimatePresence>
+        {fab && (
+          <motion.button
+            key="fab"
+            initial={{ scale: 0.4, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            exit={{ scale: 0.4, opacity: 0 }}
+            whileTap={{ scale: 0.92 }}
+            transition={{ type: "spring", stiffness: 520, damping: 32 }}
+            onClick={fab.run}
+            className="glass-gold fixed right-4 z-40 grid h-14 w-14 place-items-center rounded-full lg:hidden"
+            style={{ bottom: "calc(var(--safe-bottom) + 86px)" }}
+            aria-label={fab.label}
+            title={fab.label}
+          >
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.span key={fab.label} initial={{ rotate: -90, opacity: 0 }} animate={{ rotate: 0, opacity: 1 }} exit={{ rotate: 90, opacity: 0 }} transition={{ duration: 0.18 }}>
+                <fab.icon className="h-6 w-6" strokeWidth={2.4} />
+              </motion.span>
+            </AnimatePresence>
+          </motion.button>
+        )}
+      </AnimatePresence>
       <nav className="fixed inset-x-0 z-40 flex justify-center px-4 lg:hidden" style={{ bottom: "calc(var(--safe-bottom) + 12px)" }}>
-        <LayoutGroup id="dock">
-          <div className="glass-strong isolate flex w-full max-w-[420px] items-center justify-between rounded-full p-1.5">
-            {primary.map((item) => <Tab key={item.to} item={item} />)}
-            <button onClick={() => setMoreOpen(true)} className="relative flex h-[52px] flex-1 flex-col items-center justify-center gap-0.5 rounded-full" aria-label="Mais opções">
-              {moreActive && <motion.span layoutId="dock-pill" transition={SPRING} className="absolute inset-0 z-0 rounded-full bg-espresso dark:bg-gold/90" />}
-              <MoreHorizontal className={cn("relative z-10 h-5 w-5", moreActive ? "text-gold-bright dark:text-ink" : "text-foreground/65")} />
-              <span className={cn("relative z-10 text-[10.5px] font-semibold", moreActive ? "text-espresso-fg dark:text-ink" : "text-foreground/60")}>Mais</span>
-            </button>
-          </div>
-        </LayoutGroup>
+        <div ref={bar} className="glass-strong relative isolate flex w-full max-w-[420px] items-center justify-between rounded-full p-1.5">
+          {/* Pílula */}
+          {idx >= 0 && ready && (
+            <motion.span aria-hidden className="pointer-events-none absolute bottom-1.5 top-1.5 z-0 rounded-full bg-espresso shadow-[0_8px_20px_-10px_rgb(var(--shadow-rgb)/0.8)] dark:bg-gold/90" style={{ left: l, right: r }} />
+          )}
+          {/* Abas (texto apagado) */}
+          {cells.map((c, i) => {
+            const Icon = c.icon;
+            const inner = (
+              <>
+                <Icon className="relative z-10 h-5 w-5 text-foreground/65" strokeWidth={1.7} />
+                <span className="relative z-10 text-[10.5px] font-semibold text-foreground/60">{c.label}</span>
+              </>
+            );
+            return c.item ? (
+              <NavLink key={c.key} ref={(el) => { items.current[i] = el; }} to={c.item.to} end={c.item.end} className={cellCls} aria-current={i === idx ? "page" : undefined}>
+                {inner}
+              </NavLink>
+            ) : (
+              <button key={c.key} ref={(el) => { items.current[i] = el; }} onClick={() => setMoreOpen(true)} className={cellCls} aria-label="Mais opções">
+                {inner}
+              </button>
+            );
+          })}
+          {/* Mesmas abas em cor clara, visíveis só dentro da pílula */}
+          {idx >= 0 && ready && (
+            <motion.div aria-hidden className="pointer-events-none absolute inset-0 z-20 flex items-center justify-between p-1.5" style={{ clipPath: clip, WebkitClipPath: clip }}>
+              {cells.map((c) => {
+                const Icon = c.icon;
+                return (
+                  <span key={c.key} className={cellCls}>
+                    <Icon className="h-5 w-5 text-gold-bright dark:text-ink" strokeWidth={2.1} />
+                    <span className="text-[10.5px] font-semibold text-espresso-fg dark:text-ink">{c.label}</span>
+                  </span>
+                );
+              })}
+            </motion.div>
+          )}
+        </div>
       </nav>
 
       <Dialog open={moreOpen} onOpenChange={setMoreOpen}>

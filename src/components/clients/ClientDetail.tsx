@@ -78,7 +78,7 @@ export function ClientDetail({
 
   return (
     <Dialog open={!!client} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-2xl" hideGrab>
+      <DialogContent className="sm:max-w-2xl">
         {client && (
           <>
             {/* Cabeçalho */}

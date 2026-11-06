@@ -180,14 +180,13 @@ export function ReservationSheet({ reservationId, onClose, initialTab = "evento"
   return (
     <>
       <Dialog open={!!reservationId} onOpenChange={(o) => !o && onClose()}>
-        <DialogContent className="gap-0 p-0 sm:max-w-4xl sm:p-0" hideGrab>
+        <DialogContent className="gap-0 p-0 sm:max-w-4xl sm:p-0">
           {isLoading || !r ? (
             <div className="space-y-3 p-6"><div className="skeleton h-24" /><div className="skeleton h-40" /><div className="skeleton h-24" /></div>
           ) : (
             <>
               {/* ── Faixa de cabeçalho ───────────────────────────────── */}
               <div className="hero-espresso px-6 pb-6 pt-7 sm:rounded-t-2xl sm:px-8">
-                <button onClick={onClose} className="absolute right-4 top-4 z-10 grid h-9 w-9 place-items-center rounded-full text-espresso-muted hover:bg-white/10 hover:text-espresso-fg" aria-label="Fechar"><X className="h-5 w-5" /></button>
                 <div className="flex flex-wrap items-start gap-4 pr-10">
                   <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gold/20 text-gold-bright">
                     {r.kind !== "diaria" ? <Gift className="h-6 w-6" /> : <PartyPopper className="h-6 w-6" />}

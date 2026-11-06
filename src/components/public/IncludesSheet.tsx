@@ -12,7 +12,7 @@ export function IncludesSheet({
 }: { open: boolean; onOpenChange: (o: boolean) => void; slots: string[]; capacity: number; gas?: number; fliperama?: number }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="sm:max-w-lg" hideClose>
         <div className="flex items-start justify-between gap-3">
           <div>
             <DialogTitle className="font-display text-[23px] font-semibold">O que está incluso</DialogTitle>

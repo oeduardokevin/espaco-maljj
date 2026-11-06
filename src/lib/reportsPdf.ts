@@ -1,6 +1,6 @@
 /**
  * Relatórios em PDF com a marca (preto e dourado): contador, locações futuras e financeiro do mês.
- * Também gera os CSVs (abrem no Excel com acentos e vírgula decimal).
+ * As planilhas saem em .xlsx (src/lib/xlsx.ts).
  */
 import type jsPDFType from "jspdf";
 import { supabase } from "@/integrations/supabase/client";
@@ -88,7 +88,7 @@ async function newDoc(title: string, subtitle: string, landscape: boolean) {
     rows.forEach((r, ri) => {
       const cells = r.map((v, i) => doc.splitTextToSize(v ?? "", ws[i] - 3.6) as string[]);
       const h = Math.max(...cells.map((c) => c.length)) * 3.6 + 2.6;
-      ensure(h, drawHead);
+      ensure(h + (ri === rows.length - 1 && opts.total ? 11 : 0), drawHead); // o total não fica sozinho na página
       if (ri % 2 === 1) { doc.setFillColor(...ZEBRA); doc.rect(M, y, W - 2 * M, h, "F"); }
       let x = M;
       cells.forEach((lines, i) => {
@@ -164,71 +164,244 @@ function download(blob: Blob, name: string) {
   setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
 
-/** CSV no padrão do Excel brasileiro (ponto e vírgula, BOM para acentos). */
-function csv(name: string, header: string[], rows: (string | number | null)[][]) {
-  const esc = (v: string | number | null) => {
-    if (v == null) return "";
-    const s = typeof v === "number" ? v.toFixed(2).replace(".", ",") : String(v);
-    return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-  };
-  const body = [header, ...rows].map((r) => r.map(esc).join(";")).join("\r\n");
-  download(new Blob(["﻿" + body], { type: "text/csv;charset=utf-8" }), name);
-}
-
 function must<T>(res: { data: T | null; error: { message: string } | null }): T {
   if (res.error) throw new Error(res.error.message);
   return (res.data ?? []) as T;
 }
 
 /* ── 1. Relatório para o contador ───────────────────────────────────── */
-type CPay = {
-  amount: number; paid_at: string; kind: string; method: string;
-  reservation: { event_date: string; client: (Addr & { name: string; cpf: string | null; phone: string | null; email: string | null }) | null } | null;
+// Feito para o fechamento mensal do Simples Nacional: traz a receita pelos dois
+// critérios (caixa = o que entrou no mês; competência = festas realizadas no mês),
+// os dados de cada cliente para a nota fiscal de serviço, as outras entradas e as
+// despesas. Mostra todas as festas do mês, mesmo as que ainda não têm valor ou
+// pagamento registrado (reservas do sistema antigo).
+
+type CClient = Addr & { id: string; name: string; cpf: string | null; phone: string | null; email: string | null };
+type CEvent = {
+  id: string; event_date: string; event_date_end: string | null; kind: string; time_slot: string | null; status: string; payment_status: string;
+  source: string; total_value: number | null; paid_total: number; remaining: number | null; client_id: string; stage: string | null;
 };
+type CPay = { amount: number; paid_at: string; kind: string; method: string; reservation_id: string };
+
+const STAGE_TXT: Record<string, string> = {
+  quitado: "Quitado", sinal_pago: "Sinal pago", assinado: "Contrato assinado, sem pagamento", aguardando_assinatura: "Aguardando assinatura",
+  sem_contrato: "Sem contrato", pre_reserva: "Pré-reserva", cancelada: "Cancelada",
+  nao_informado: "Sistema antigo: pagamento não informado",
+};
+const evSlot = (e: { kind: string; time_slot: string | null }) =>
+  e.kind === "natal" ? "Pacote Natal" : e.kind === "ano_novo" ? "Pacote Ano Novo" : e.time_slot ? e.time_slot.replace(/:00/g, "h").replace("-", " às ") : "";
 
 async function accountantData(ym: string) {
   const { from, to } = monthRange(ym);
-  return must(await supabase
-    .from("payments")
-    .select("amount, paid_at, kind, method, reservation:reservations(event_date, client:clients(name, cpf, phone, email, street, number, complement, district, city, state, cep, address_raw))")
-    .gte("paid_at", from).lte("paid_at", to)
-    .order("paid_at").order("created_at")) as unknown as CPay[];
+  // Festas que começam no mês (competência) — inclusive as sem valor.
+  const events = must(await supabase
+    .from("reservation_overview")
+    .select("id, event_date, event_date_end, kind, time_slot, status, payment_status, source, total_value, paid_total, remaining, client_id, stage")
+    .gte("event_date", from).lte("event_date", to)
+    .order("event_date")) as CEvent[];
+  // Pagamentos recebidos no mês (caixa), de qualquer festa.
+  const pays = must(await supabase
+    .from("payments").select("amount, paid_at, kind, method, reservation_id")
+    .gte("paid_at", from).lte("paid_at", to).order("paid_at").order("created_at")) as CPay[];
+  const [incomes, expenses, cats] = await Promise.all([
+    supabase.from("incomes").select("description, amount, date, method").gte("date", from).lte("date", to).order("date"),
+    supabase.from("expenses").select("description, amount, date, paid, method, category_id, attachment_path").gte("date", from).lte("date", to).order("date"),
+    supabase.from("expense_categories").select("id, name"),
+  ]);
+
+  // Festas citadas nos pagamentos que não são do mês (sinais de festas futuras, restos de festas passadas).
+  const known = new Set(events.map((e) => e.id));
+  const extraIds = [...new Set(pays.map((p) => p.reservation_id))].filter((id) => !known.has(id));
+  const extra: CEvent[] = [];
+  for (let i = 0; i < extraIds.length; i += 150) {
+    extra.push(...(must(await supabase.from("reservation_overview")
+      .select("id, event_date, event_date_end, kind, time_slot, status, payment_status, source, total_value, paid_total, remaining, client_id, stage")
+      .in("id", extraIds.slice(i, i + 150))) as CEvent[]));
+  }
+  const resById = new Map([...events, ...extra].map((e) => [e.id, e]));
+
+  const clientIds = [...new Set([...resById.values()].map((e) => e.client_id))];
+  const clients = new Map<string, CClient>();
+  for (let i = 0; i < clientIds.length; i += 150) {
+    for (const c of must(await supabase.from("clients")
+      .select("id, name, cpf, phone, email, street, number, complement, district, city, state, cep, address_raw")
+      .in("id", clientIds.slice(i, i + 150))) as CClient[]) clients.set(c.id, c);
+  }
+  const resIds = [...resById.keys()];
+  const contractNo = new Map<string, number>();
+  for (let i = 0; i < resIds.length; i += 150) {
+    for (const k of must(await supabase.from("contracts").select("reservation_id, number, status")
+      .in("reservation_id", resIds.slice(i, i + 150)).neq("status", "cancelado")) as { reservation_id: string; number: number }[]) contractNo.set(k.reservation_id, k.number);
+  }
+
+  const cat = new Map((must(cats) as { id: string; name: string }[]).map((x) => [x.id, x.name]));
+  const exps = must(expenses) as { description: string; amount: number; date: string; paid: boolean; method: string | null; category_id: string; attachment_path: string | null }[];
+  const incs = must(incomes) as { description: string; amount: number; date: string; method: string | null }[];
+
+  // Festas canceladas só entram se tiverem algum valor recebido.
+  const evs = events.filter((e) => e.status !== "cancelada" || Number(e.paid_total) > 0);
+  const known2 = (e: CEvent) => e.payment_status !== "nao_informado";
+
+  const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
+  const totals = {
+    caixa: sum(pays.map((p) => Number(p.amount))),
+    adiant: sum(pays.filter((p) => (resById.get(p.reservation_id)?.event_date ?? "") > to).map((p) => Number(p.amount))),
+    competencia: sum(evs.filter((e) => e.status !== "cancelada").map((e) => Number(e.total_value ?? 0))),
+    semValor: evs.filter((e) => e.total_value == null).length,
+    semInfo: evs.filter((e) => !known2(e)).length,
+    outras: sum(incs.map((x) => Number(x.amount))),
+    despPagas: sum(exps.filter((x) => x.paid).map((x) => Number(x.amount))),
+    despAPagar: sum(exps.filter((x) => !x.paid).map((x) => Number(x.amount))),
+    pix: sum(pays.filter((p) => p.method === "pix").map((p) => Number(p.amount))),
+    dinheiro: sum(pays.filter((p) => p.method === "dinheiro").map((p) => Number(p.amount))),
+  };
+  return { from, to, evs, pays, resById, clients, contractNo, exps, incs, cat, totals, known2 };
 }
 
+const NOTES = (t: Awaited<ReturnType<typeof accountantData>>["totals"]) => [
+  "Regime de caixa: a receita do mês é o “Recebido no mês” (pagamentos com data neste mês). Regime de competência: é o valor das festas realizadas no mês. O PGDAS-D pede a receita pelos dois critérios.",
+  "Atividade: exploração de salão de festas para eventos (item 3.03 da lista de serviços da LC 116/2003 — ISS). Os dados de cada cliente estão na lista de festas para a emissão da nota fiscal de serviço.",
+  t.adiant > 0 ? `Do recebido no mês, ${brl(t.adiant)} são sinais de festas de meses seguintes (adiantamento de clientes).` : "",
+  t.semInfo > 0 ? `${t.semInfo} festa(s) vieram do sistema antigo sem os pagamentos registrados: aparecem como “pagamento não informado”; os recebimentos delas podem não estar em “Recebimentos do mês”.` : "",
+  t.semValor > 0 ? `${t.semValor} festa(s) ainda sem valor definido no sistema.` : "",
+].filter(Boolean);
+
 export async function accountantPdf(ym: string) {
-  const rows = await accountantData(ym);
-  const total = rows.reduce((t, r) => t + Number(r.amount), 0);
+  const d = await accountantData(ym);
+  const { totals: t } = d;
   const label = monthLabel(ym);
-  const { from, to } = monthRange(ym);
-  const r = await newDoc("Relatório para o contador", `${d2(from)} a ${d2(to)} · ${label}`, true);
+  const r = await newDoc("Relatório para o contador", `${d2(d.from)} a ${d2(d.to)} · ${label}`, true);
   r.kpis([
-    { label: "Recebido no mês", value: brl(total), tone: "green" },
-    { label: "Pagamentos", value: String(rows.length) },
-    { label: "Clientes", value: String(new Set(rows.map((x) => x.reservation?.client?.cpf ?? x.reservation?.client?.name)).size) },
+    { label: "Recebido no mês (caixa)", value: brl(t.caixa), tone: "green" },
+    { label: "Festas do mês (competência)", value: brl(t.competencia) },
+    { label: "Outras entradas", value: brl(t.outras) },
+    { label: "Despesas pagas", value: brl(t.despPagas), tone: "red" },
   ]);
-  if (!rows.length) r.note("Nenhum pagamento registrado neste mês.");
+
+  r.heading(`Festas realizadas no mês (${d.evs.length})`);
+  if (!d.evs.length) r.note("Nenhuma festa neste mês.");
   else r.table(
     [
-      { h: "Pago em", w: 17 }, { h: "Cliente", w: 38, bold: true }, { h: "CPF", w: 24 }, { h: "Endereço", w: 70 },
-      { h: "E-mail", w: 40 }, { h: "Telefone", w: 25 }, { h: "Locação", w: 17 }, { h: "Tipo", w: 22 }, { h: "Valor", w: 22, align: "right" },
+      { h: "Data", w: 22 }, { h: "Contrato", w: 15 }, { h: "Cliente", w: 36, bold: true }, { h: "CPF", w: 25 }, { h: "Endereço", w: 52 },
+      { h: "Telefone · e-mail", w: 40 }, { h: "Valor", w: 21, align: "right" }, { h: "Recebido", w: 21, align: "right" }, { h: "Situação", w: 30 },
     ],
-    rows.map((x) => {
-      const c = x.reservation?.client ?? null;
-      return [d2(x.paid_at), c?.name ?? "—", cpf(c?.cpf), address(c), c?.email ?? "—", phone(c?.phone), d2(x.reservation?.event_date), `${KIND[x.kind] ?? x.kind} · ${METHOD[x.method] ?? x.method}`, brl(x.amount)];
+    d.evs.map((e) => {
+      const c = d.clients.get(e.client_id) ?? null;
+      return [
+        [d2(e.event_date), e.event_date_end ? `a ${d2(e.event_date_end)}` : "", evSlot(e)].filter(Boolean).join("\n"),
+        d.contractNo.has(e.id) ? `nº ${d.contractNo.get(e.id)}` : "—",
+        c?.name ?? "—", cpf(c?.cpf), address(c),
+        [phone(c?.phone), c?.email].filter((x) => x && x !== "—").join("\n") || "—",
+        e.total_value == null ? "a definir" : brl(e.total_value),
+        d.known2(e) ? brl(e.paid_total) : "não informado",
+        STAGE_TXT[e.status === "cancelada" ? "cancelada" : e.stage ?? ""] ?? "—",
+      ];
     }),
-    { total: ["Total", "", "", "", "", "", "", "", brl(total)] },
+    { total: ["Total", "", "", "", "", "", brl(t.competencia), brl(d.evs.filter(d.known2).reduce((a, e) => a + Number(e.paid_total), 0)), ""] },
   );
+
+  r.heading(`Recebimentos do mês (${d.pays.length})`);
+  if (!d.pays.length) r.note("Nenhum pagamento registrado com data neste mês.");
+  else r.table(
+    [
+      { h: "Pago em", w: 20 }, { h: "Cliente", w: 46, bold: true }, { h: "CPF", w: 26 }, { h: "Referente à festa", w: 30 },
+      { h: "Contrato", w: 16 }, { h: "Tipo", w: 20 }, { h: "Forma", w: 18 }, { h: "Valor", w: 24, align: "right" },
+    ],
+    d.pays.map((p) => {
+      const e = d.resById.get(p.reservation_id);
+      const c = e ? d.clients.get(e.client_id) : undefined;
+      return [d2(p.paid_at), c?.name ?? "—", cpf(c?.cpf), e ? d2(e.event_date) + (e.event_date > d.to ? " (futura)" : "") : "—",
+        d.contractNo.has(p.reservation_id) ? `nº ${d.contractNo.get(p.reservation_id)}` : "—", KIND[p.kind] ?? p.kind, METHOD[p.method] ?? p.method, brl(p.amount)];
+    }),
+    { total: ["Total", `Pix ${brl(t.pix)} · Dinheiro ${brl(t.dinheiro)}`, "", "", "", "", "", brl(t.caixa)] },
+  );
+
+  r.heading("Outras entradas");
+  if (!d.incs.length) r.note("Nenhuma outra entrada no mês.");
+  else r.table([{ h: "Data", w: 18 }, { h: "Descrição", w: 150 }, { h: "Forma", w: 24 }, { h: "Valor", w: 26, align: "right" }],
+    d.incs.map((x) => [d2(x.date), x.description, METHOD[x.method ?? ""] ?? "—", brl(x.amount)]), { total: ["Total", "", "", brl(t.outras)] });
+
+  r.heading("Despesas do mês");
+  if (!d.exps.length) r.note("Nenhuma despesa lançada no mês.");
+  else r.table([{ h: "Data", w: 18 }, { h: "Descrição", w: 100 }, { h: "Categoria", w: 40 }, { h: "Forma", w: 20 }, { h: "Situação", w: 18 }, { h: "Nota", w: 14 }, { h: "Valor", w: 26, align: "right" }],
+    d.exps.map((x) => [d2(x.date), x.description, d.cat.get(x.category_id) ?? "Outros", METHOD[x.method ?? ""] ?? "—", x.paid ? "Paga" : "A pagar", x.attachment_path ? "Anexada" : "—", brl(x.amount)]),
+    { total: ["Total pago", "", "", "", "", "", brl(t.despPagas)] });
+  if (t.despAPagar > 0) r.note(`Despesas lançadas no mês e ainda não pagas: ${brl(t.despAPagar)}.`);
+
+  r.heading("Observações para a contabilidade");
+  NOTES(t).forEach((n) => r.note(`• ${n}`));
   r.finish(`Contador ${ym} - Espaço Maljj.pdf`);
 }
 
-export async function accountantCsv(ym: string) {
-  const rows = await accountantData(ym);
-  csv(`Contador ${ym} - Espaço Maljj.csv`,
-    ["Pago em", "Cliente", "CPF", "Endereço", "E-mail", "Telefone", "Data da locação", "Tipo", "Forma", "Valor"],
-    rows.map((x) => {
-      const c = x.reservation?.client ?? null;
-      return [d2(x.paid_at), c?.name ?? "", cpf(c?.cpf), address(c), c?.email ?? "", phone(c?.phone), d2(x.reservation?.event_date), KIND[x.kind] ?? x.kind, METHOD[x.method] ?? x.method, Number(x.amount)];
-    }));
+export async function accountantXlsx(ym: string) {
+  const d = await accountantData(ym);
+  const { totals: t } = d;
+  const { buildXlsx } = await import("@/lib/xlsx");
+  const period = `${d2(d.from)} a ${d2(d.to)} · ${monthLabel(ym)}`;
+  const title = "Espaço MALJJ LTDA · CNPJ 46.941.905/0001-67";
+  const money = (v: number | null | undefined) => ({ money: v == null ? null : Number(v) });
+
+  const blob = await buildXlsx([
+    {
+      name: "Resumo", title: "Relatório para o contador", subtitle: `${title} · ${period}`,
+      cols: [{ h: "Item", w: 46 }, { h: "Valor", w: 18, kind: "money" }, { h: "Detalhe", w: 70 }],
+      rows: [
+        ["Recebido no mês (regime de caixa)", money(t.caixa), `${d.pays.length} pagamento(s) · Pix ${brl(t.pix)} · Dinheiro ${brl(t.dinheiro)}`],
+        ["  dos quais: sinais de festas futuras", money(t.adiant), "Adiantamento de clientes"],
+        ["Festas realizadas no mês (regime de competência)", money(t.competencia), `${d.evs.length} festa(s)` + (t.semValor ? ` · ${t.semValor} sem valor definido` : "")],
+        ["Outras entradas", money(t.outras), `${d.incs.length} lançamento(s)`],
+        ["Despesas pagas", money(t.despPagas), `${d.exps.filter((x) => x.paid).length} despesa(s)`],
+        ["Despesas a pagar (lançadas no mês)", money(t.despAPagar), ""],
+        ["Resultado de caixa (recebido + outras − despesas pagas)", money(t.caixa + t.outras - t.despPagas), ""],
+      ],
+      notes: NOTES(t),
+    },
+    {
+      name: "Festas do mês", title: "Festas realizadas no mês (competência)", subtitle: period,
+      cols: [
+        { h: "Data", w: 11, kind: "date" }, { h: "Até", w: 11, kind: "date" }, { h: "Horário", w: 14 }, { h: "Contrato nº", w: 11, kind: "int" },
+        { h: "Cliente", w: 32 }, { h: "CPF", w: 15 }, { h: "Endereço", w: 48 }, { h: "Telefone", w: 16 }, { h: "E-mail", w: 28 },
+        { h: "Valor do contrato", w: 15, kind: "money" }, { h: "Recebido até hoje", w: 15, kind: "money" }, { h: "A receber", w: 13, kind: "money" }, { h: "Situação", w: 34 },
+      ],
+      rows: d.evs.map((e) => {
+        const c = d.clients.get(e.client_id) ?? null;
+        return [
+          { date: e.event_date }, e.event_date_end ? { date: e.event_date_end } : null, evSlot(e), d.contractNo.get(e.id) ?? null,
+          c?.name ?? "", c?.cpf ? cpf(c.cpf) : "", address(c) === "—" ? "" : address(c), c?.phone ? phone(c.phone) : "", c?.email ?? "",
+          money(e.total_value), d.known2(e) ? money(e.paid_total) : null, d.known2(e) ? money(e.remaining) : null,
+          STAGE_TXT[e.status === "cancelada" ? "cancelada" : e.stage ?? ""] ?? "",
+        ];
+      }),
+      total: ["Total", null, null, null, `${d.evs.length} festa(s)`, null, null, null, null, money(t.competencia), money(d.evs.filter(d.known2).reduce((a, e) => a + Number(e.paid_total), 0)), null, null],
+    },
+    {
+      name: "Recebimentos", title: "Recebimentos do mês (caixa)", subtitle: period,
+      cols: [
+        { h: "Pago em", w: 11, kind: "date" }, { h: "Cliente", w: 32 }, { h: "CPF", w: 15 }, { h: "Festa em", w: 11, kind: "date" },
+        { h: "Contrato nº", w: 11, kind: "int" }, { h: "Tipo", w: 11 }, { h: "Forma", w: 11 }, { h: "Valor", w: 14, kind: "money" }, { h: "Observação", w: 26 },
+      ],
+      rows: d.pays.map((p) => {
+        const e = d.resById.get(p.reservation_id);
+        const c = e ? d.clients.get(e.client_id) : undefined;
+        return [{ date: p.paid_at }, c?.name ?? "", c?.cpf ? cpf(c.cpf) : "", e ? { date: e.event_date } : null, d.contractNo.get(p.reservation_id) ?? null,
+          KIND[p.kind] ?? p.kind, METHOD[p.method] ?? p.method, money(p.amount), e && e.event_date > d.to ? "Sinal de festa futura" : ""];
+      }),
+      total: ["Total", `${d.pays.length} pagamento(s)`, null, null, null, null, null, money(t.caixa), null],
+    },
+    {
+      name: "Outras entradas", title: "Outras entradas do mês", subtitle: period,
+      cols: [{ h: "Data", w: 11, kind: "date" }, { h: "Descrição", w: 60 }, { h: "Forma", w: 12 }, { h: "Valor", w: 14, kind: "money" }],
+      rows: d.incs.map((x) => [{ date: x.date }, x.description, METHOD[x.method ?? ""] ?? "", money(x.amount)]),
+      total: ["Total", null, null, money(t.outras)],
+    },
+    {
+      name: "Despesas", title: "Despesas do mês", subtitle: period,
+      cols: [{ h: "Data", w: 11, kind: "date" }, { h: "Descrição", w: 48 }, { h: "Categoria", w: 22 }, { h: "Forma", w: 12 }, { h: "Situação", w: 10 }, { h: "Nota anexada", w: 12 }, { h: "Valor", w: 14, kind: "money" }],
+      rows: d.exps.map((x) => [{ date: x.date }, x.description, d.cat.get(x.category_id) ?? "Outros", METHOD[x.method ?? ""] ?? "", x.paid ? "Paga" : "A pagar", x.attachment_path ? "Sim" : "Não", money(x.amount)]),
+      total: ["Total pago", null, null, null, null, null, money(t.despPagas)],
+    },
+  ]);
+  download(blob, `Contador ${ym} - Espaço Maljj.xlsx`);
 }
 
 /* ── 2. Locações futuras ────────────────────────────────────────────── */
@@ -282,13 +455,23 @@ export async function futurePdf() {
   r.finish(`Locações futuras - Espaço Maljj.pdf`);
 }
 
-export async function futureCsv() {
+export async function futureXlsx() {
   const { res, byRes } = await futureData();
-  csv("Locações futuras - Espaço Maljj.csv",
-    ["Data", "Até", "Horário", "Cliente", "Telefone", "Situação", "Pagamentos", "Total", "Pago", "Falta"],
-    res.map((x) => [d2(x.event_date), x.event_date_end ? d2(x.event_date_end) : "", slot(x), x.client_name, phone(x.client_phone), situ(x),
-      (byRes.get(x.id) ?? []).map((p) => `${d2(p.paid_at)} ${KIND[p.kind] ?? p.kind} ${brl(p.amount)}`).join(" | "),
-      Number(x.total_value ?? 0), Number(x.paid_total), Number(x.remaining ?? 0)]));
+  const { buildXlsx } = await import("@/lib/xlsx");
+  const money = (v: number | null | undefined) => ({ money: v == null ? null : Number(v) });
+  const tot = res.reduce((t, r) => ({ v: t.v + Number(r.total_value ?? 0), p: t.p + Number(r.paid_total), f: t.f + Number(r.remaining ?? 0) }), { v: 0, p: 0, f: 0 });
+  const blob = await buildXlsx([{
+    name: "Locações futuras", title: "Locações futuras", subtitle: `Espaço Maljj · ${res.length} reservas a partir de hoje`,
+    cols: [
+      { h: "Data", w: 11, kind: "date" }, { h: "Até", w: 11, kind: "date" }, { h: "Horário", w: 14 }, { h: "Cliente", w: 32 }, { h: "Telefone", w: 16 },
+      { h: "Situação", w: 16 }, { h: "Pagamentos", w: 44 }, { h: "Total", w: 13, kind: "money" }, { h: "Pago", w: 13, kind: "money" }, { h: "Falta", w: 13, kind: "money" },
+    ],
+    rows: res.map((x) => [{ date: x.event_date }, x.event_date_end ? { date: x.event_date_end } : null, slot(x), x.client_name, phone(x.client_phone), situ(x),
+      (byRes.get(x.id) ?? []).map((p) => `${d2(p.paid_at)} ${KIND[p.kind] ?? p.kind} ${brl(p.amount)}`).join("\n"),
+      money(x.total_value), money(x.paid_total), money(x.remaining)]),
+    total: ["Total", null, null, `${res.length} reservas`, null, null, null, money(tot.v), money(tot.p), money(tot.f)],
+  }]);
+  download(blob, "Locações futuras - Espaço Maljj.xlsx");
 }
 
 /* ── 3. Financeiro do mês ──────────────────────────────────────────── */

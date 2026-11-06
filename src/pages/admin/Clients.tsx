@@ -45,6 +45,8 @@ export default function Clients() {
   useEffect(() => {
     const id = params.get("cliente");
     if (id) { setOpenId(id); const n = new URLSearchParams(params); n.delete("cliente"); setParams(n, { replace: true }); }
+    // Botão + do celular: ?novo=cliente abre o cadastro.
+    if (params.get("novo") === "cliente") { setEdit("novo"); const n = new URLSearchParams(params); n.delete("novo"); setParams(n, { replace: true }); }
   }, [params, setParams]);
 
   const stats = useMemo(() => {

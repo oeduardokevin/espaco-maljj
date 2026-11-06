@@ -72,11 +72,11 @@ export function CommandPalette() {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-xl sm:p-0" hideGrab>
+      <DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-xl sm:p-0">
         <DialogTitle className="sr-only">Buscar no painel</DialogTitle>
         <DialogDescription className="sr-only">Clientes, reservas, telas e ações</DialogDescription>
         <Cmd shouldFilter={false} className="flex max-h-[80dvh] flex-col">
-          <div className="flex items-center gap-3 border-b border-border px-4">
+          <div className="flex items-center gap-3 border-b border-border pl-4 pr-14 pt-3 sm:pt-0">
             <Search className="h-5 w-5 shrink-0 text-gold-soft" />
             <Cmd.Input
               value={q}
