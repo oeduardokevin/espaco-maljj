@@ -1,6 +1,6 @@
-import { Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { AnimatePresence, motion, LayoutGroup, animate, useMotionTemplate, useMotionValue } from "framer-motion";
+import { AnimatePresence, motion, animate, useMotionTemplate, useMotionValue } from "framer-motion";
 import { CalendarPlus, LogOut, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Plus, Search, UserPlus, type LucideIcon } from "lucide-react";
 import { Logo, Mark } from "@/components/brand/Logo";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -30,49 +30,94 @@ function readCollapsed() {
 }
 
 /* ── Computador: barra lateral em café, recolhível ───────────────────────── */
+/** Item do menu lateral (fora do Sidebar para não ser recriado a cada render). */
+function SideItem({ item, active, collapsed, setRef }: { item: NavItem; active: boolean; collapsed: boolean; setRef: (el: HTMLElement | null) => void }) {
+  const Icon = item.icon;
+  return (
+    <NavLink
+      ref={setRef}
+      to={item.to}
+      end={item.end}
+      title={collapsed ? item.label : undefined}
+      className={cn(
+        "group relative z-10 flex h-11 items-center rounded-xl text-[14.5px] font-medium transition-colors duration-300",
+        collapsed ? "justify-center px-0" : "gap-3 px-3",
+        active ? "text-espresso-fg" : "text-espresso-muted hover:bg-white/[0.05] hover:text-espresso-fg",
+      )}
+    >
+      <Icon className={cn("relative h-[19px] w-[19px] shrink-0 transition-colors duration-300", active ? "text-gold-bright" : "")} strokeWidth={active ? 2 : 1.7} />
+      <AnimatePresence initial={false}>
+        {!collapsed && (
+          <motion.span
+            initial={{ opacity: 0, x: -6 }}
+            animate={{ opacity: 1, x: 0, transition: { delay: 0.08, duration: 0.2 } }}
+            exit={{ opacity: 0, x: -6, transition: { duration: 0.1 } }}
+            className="relative truncate"
+          >
+            {item.label}
+          </motion.span>
+        )}
+      </AnimatePresence>
+    </NavLink>
+  );
+}
+
+// Posição do destaque guardada fora do componente (não "nasce" no topo ao remontar).
+let sideMemo: { t: number; b: number } | null = null;
+
 function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
   const { pathname } = useLocation();
   const { profile, signOut } = useAuth();
   const navigate = useNavigate();
 
-  const Item = ({ item }: { item: NavItem }) => {
-    const active = isActive(pathname, item);
-    const Icon = item.icon;
-    return (
-      <NavLink
-        to={item.to}
-        end={item.end}
-        title={collapsed ? item.label : undefined}
-        className={cn(
-          "group relative flex h-11 items-center rounded-xl text-[14.5px] font-medium transition-colors duration-200",
-          collapsed ? "justify-center px-0" : "gap-3 px-3",
-          active ? "text-espresso-fg" : "text-espresso-muted hover:bg-white/[0.05] hover:text-espresso-fg",
-        )}
-      >
-        {active && (
-          <motion.span
-            layoutId="side-active"
-            transition={SPRING}
-            className="absolute inset-0 z-0 rounded-xl bg-gradient-to-r from-gold/25 to-gold/[0.08] ring-1 ring-inset ring-gold/35"
-          />
-        )}
-        {active && <motion.span layoutId="side-bar" transition={SPRING} className="absolute -left-3 top-2 z-0 h-7 w-[3px] rounded-r-full bg-gold" />}
-        <Icon className={cn("relative z-10 h-[19px] w-[19px] shrink-0", active ? "text-gold-bright" : "")} strokeWidth={active ? 2 : 1.7} />
-        <AnimatePresence initial={false}>
-          {!collapsed && (
-            <motion.span
-              initial={{ opacity: 0, x: -6 }}
-              animate={{ opacity: 1, x: 0, transition: { delay: 0.08, duration: 0.2 } }}
-              exit={{ opacity: 0, x: -6, transition: { duration: 0.1 } }}
-              className="relative z-10 truncate"
-            >
-              {item.label}
-            </motion.span>
-          )}
-        </AnimatePresence>
-      </NavLink>
-    );
-  };
+  // Destaque "líquido": um só, medido a partir do item ativo; a borda da frente corre
+  // mais rápido que a de trás, então ele estica ao passar pelos itens e se recolhe.
+  const wrap = useRef<HTMLDivElement>(null);
+  const navRef = useRef<HTMLElement>(null);
+  const links = useRef(new Map<string, HTMLElement>());
+  const activeKey = [...NAV, SETTINGS_ITEM].find((it) => isActive(pathname, it))?.to ?? null;
+  const top = useMotionValue(sideMemo?.t ?? 0);
+  const bottom = useMotionValue(sideMemo?.b ?? 0);
+  const [placed, setPlaced] = useState(!!sideMemo);
+
+  const measure = useCallback(() => {
+    const el = activeKey ? links.current.get(activeKey) : null;
+    const box = wrap.current;
+    if (!el || !box) return null;
+    const a = el.getBoundingClientRect(), w = box.getBoundingClientRect();
+    return { t: a.top - w.top, b: w.bottom - a.bottom };
+  }, [activeKey]);
+
+  useLayoutEffect(() => {
+    const m = measure();
+    if (!m) return;
+    sideMemo = m;
+    if (!placed || (top.get() === 0 && bottom.get() === 0)) { top.set(m.t); bottom.set(m.b); setPlaced(true); return; }
+    const down = m.t > top.get();
+    const lead = { type: "spring", stiffness: 340, damping: 34, mass: 0.8 } as const;
+    const tail = { type: "spring", stiffness: 150, damping: 24, mass: 1 } as const;
+    const a = animate(top, m.t, down ? tail : lead);
+    const b = animate(bottom, m.b, down ? lead : tail);
+    return () => { a.stop(); b.stop(); };
+  }, [activeKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Rolar o menu, mudar o tamanho da janela ou recolher o menu: acompanha sem animar.
+  useEffect(() => {
+    const snap = () => { const m = measure(); if (m) { top.set(m.t); bottom.set(m.b); sideMemo = m; } };
+    const nav = navRef.current;
+    nav?.addEventListener("scroll", snap, { passive: true });
+    window.addEventListener("resize", snap);
+    return () => { nav?.removeEventListener("scroll", snap); window.removeEventListener("resize", snap); };
+  }, [measure, top, bottom]);
+  useEffect(() => {
+    // os títulos dos grupos somem/aparecem por ~400 ms: segue o item quadro a quadro
+    let raf = 0; const until = performance.now() + 480;
+    const loop = () => { const m = measure(); if (m) { top.set(m.t); bottom.set(m.b); sideMemo = m; } if (performance.now() < until) raf = requestAnimationFrame(loop); };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, [collapsed]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const refFor = (key: string) => (el: HTMLElement | null) => { if (el) links.current.set(key, el); else links.current.delete(key); };
 
   return (
     <motion.aside
@@ -109,13 +154,22 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => 
         </button>
       )}
 
-      <LayoutGroup id="sidebar">
-        <nav className="no-scrollbar relative isolate flex-1 overflow-y-auto px-3 pb-3">
+      <div ref={wrap} className="relative isolate flex min-h-0 flex-1 flex-col">
+        {activeKey && placed && (
+          <motion.span
+            aria-hidden
+            className="pointer-events-none absolute inset-x-3 z-0 rounded-xl bg-gradient-to-r from-gold/25 to-gold/[0.08] ring-1 ring-inset ring-gold/35"
+            style={{ top, bottom }}
+          >
+            <span className="absolute -left-3 top-1/2 h-7 w-[3px] -translate-y-1/2 rounded-r-full bg-gold" />
+          </motion.span>
+        )}
+        <nav ref={navRef} className="no-scrollbar relative flex-1 overflow-y-auto px-3 pb-3">
           {NAV_GROUPS.map((g, gi) => (
             <div key={g.label} className={cn(gi > 0 && "mt-5")}>
               <AnimatePresence initial={false}>
                 {!collapsed ? (
-                  <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="mb-1.5 px-3 text-[10.5px] font-bold uppercase tracking-[0.16em] text-espresso-muted/70">
+                  <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="relative z-10 mb-1.5 px-3 text-[10.5px] font-bold uppercase tracking-[0.16em] text-espresso-muted/70">
                     {g.label}
                   </motion.p>
                 ) : (
@@ -123,14 +177,14 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => 
                 )}
               </AnimatePresence>
               <div className="flex flex-col gap-0.5">
-                {g.items.map((it) => <Item key={it.to} item={it} />)}
+                {g.items.map((it) => <SideItem key={it.to} item={it} active={activeKey === it.to} collapsed={collapsed} setRef={refFor(it.to)} />)}
               </div>
             </div>
           ))}
         </nav>
 
         <div className="relative border-t border-white/[0.08] px-3 py-3">
-          <Item item={SETTINGS_ITEM} />
+          <SideItem item={SETTINGS_ITEM} active={activeKey === SETTINGS_ITEM.to} collapsed={collapsed} setRef={refFor(SETTINGS_ITEM.to)} />
           <div className={cn("mt-2 flex items-center rounded-xl", collapsed ? "flex-col gap-2 py-1" : "gap-2.5 bg-white/[0.04] p-2")}>
             <Avatar name={profile?.full_name || profile?.email || "M"} className="h-9 w-9 bg-gold/20 text-gold-bright" />
             {!collapsed && (
@@ -149,7 +203,7 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => 
             </button>
           </div>
         </div>
-      </LayoutGroup>
+      </div>
     </motion.aside>
   );
 }
