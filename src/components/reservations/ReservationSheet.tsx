@@ -424,19 +424,23 @@ export function ReservationSheet({ reservationId, onClose, initialTab = "evento"
                 </div>
 
                 {/* ── Ações ──────────────────────────────────────────────── */}
-                <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4">
+                {/* Celular: grade de 2 colunas, todos do mesmo tamanho. Computador: uma linha. */}
+                <div className="grid grid-cols-2 gap-2 border-t border-border pt-4 sm:flex sm:flex-wrap sm:items-center">
                   {r.status !== "cancelada" && (
                     <>
-                      <Button variant="outline" onClick={() => setEditOpen(true)}><Pencil /> Editar / reagendar</Button>
-                      {!contract && <Button variant="outline" onClick={makeContract} disabled={busy === "contract"}>{busy === "contract" ? <Loader2 className="animate-spin" /> : <FilePlus2 />} Gerar contrato</Button>}
-                      <Button variant="ghost" onClick={() => { setCancelReason(""); setCancelOpen(true); }} className="text-destructive hover:bg-destructive/10"><Ban /> Cancelar reserva</Button>
+                      <Button variant="outline" onClick={() => setEditOpen(true)} className={cn("h-11 w-full sm:h-10 sm:w-auto", contract && "col-span-2")}><Pencil /> {contract ? "Editar / reagendar" : "Editar"}</Button>
+                      {!contract && <Button variant="outline" onClick={makeContract} disabled={busy === "contract"} className="h-11 w-full sm:h-10 sm:w-auto">{busy === "contract" ? <Loader2 className="animate-spin" /> : <FilePlus2 />} Gerar contrato</Button>}
+                      <Button variant="outline" onClick={() => { setCancelReason(""); setCancelOpen(true); }} className="h-11 w-full border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive sm:h-10 sm:w-auto"><Ban /> Cancelar</Button>
                     </>
                   )}
                   <button
                     onClick={() => setDelTarget({ id: r.id, clientName: r.client_name, eventDate: r.event_date, eventDateEnd: r.event_date_end, contractNumber: contract?.number ?? null, paidTotal: Number(r.paid_total) || 0 })}
-                    className="ml-auto inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+                    className={cn(
+                      "inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-full border border-border px-3 text-[13px] font-semibold text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive sm:ml-auto sm:h-10 sm:w-auto sm:border-transparent",
+                      r.status === "cancelada" && "col-span-2",
+                    )}
                   >
-                    <Trash2 className="h-4 w-4" /> Excluir permanentemente
+                    <Trash2 className="h-4 w-4" /> Excluir
                   </button>
                 </div>
               </div>

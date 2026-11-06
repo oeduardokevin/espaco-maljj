@@ -88,7 +88,7 @@ export function GoogleCalendarSettings() {
     <SettingsSection
       icon={CalendarSync}
       title="Google Agenda"
-      description="Cada reserva, mudança de pagamento, cancelamento e bloqueio aparece sozinho numa agenda “Espaço Maljj — Reservas” no Google. A mesma conexão guarda o backup no Google Drive."
+      description="Reservas e bloqueios vão sozinhos para o Google Agenda, com cores por etapa."
     >
       <AnimatePresence mode="popLayout" initial={false}>
         {connected || broken ? (
@@ -119,10 +119,10 @@ export function GoogleCalendarSettings() {
               </div>
               {connected && (
                 <p className={g.drive ? "mt-2 text-[12.5px] text-muted-foreground" : "mt-2 text-[12.5px] font-semibold text-warning"}>
-                  {g.drive ? "Backup semanal no Google Drive: liberado." : "Backup no Google Drive ainda não liberado: toque em “Liberar backup no Drive”."}
+                  {g.drive ? "Backup no Drive: ativo." : "Backup no Drive desligado: toque em “Liberar backup no Drive”."}
                 </p>
               )}
-              {g.failed > 0 && <p className="mt-2 text-[12.5px] text-warning">{g.failed} item(ns) não foram para o Google nos últimos 2 dias. Use “Sincronizar tudo de novo”.</p>}
+              {g.failed > 0 && <p className="mt-2 text-[12.5px] text-warning">{g.failed} item(ns) não foram para o Google. Use “Sincronizar tudo de novo”.</p>}
             </div>
 
             <div className="flex flex-wrap gap-2">
@@ -142,17 +142,16 @@ export function GoogleCalendarSettings() {
         ) : (
           <motion.div key="off" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
             <ul className="mb-4 space-y-2 text-[13.5px] text-muted-foreground">
-              <li>• Entre com a conta Google onde a dona quer ver as reservas.</li>
-              <li>• O sistema cria uma agenda separada, “Espaço Maljj — Reservas”, sem misturar com os compromissos pessoais.</li>
-              <li>• Cores por situação: pré-reserva, pagamento pendente, sinal pago, pago e bloqueios. Lembrete 1 dia antes de cada evento.</li>
-              <li>• A mesma conexão guarda o backup semanal numa pasta “Espaço Maljj — Backups” no Google Drive (o sistema só vê os arquivos que ele mesmo cria).</li>
-              <li>• Se a conexão cair, aparece um aviso no painel para reconectar.</li>
+              <li>• Use a conta Google da dona do espaço.</li>
+              <li>• Cria uma agenda separada: “Espaço Maljj — Reservas”.</li>
+              <li>• Lembrete 1 dia antes de cada festa.</li>
+              <li>• Também guarda o backup semanal no Drive.</li>
             </ul>
             <Button onClick={connect} disabled={!!busy} size="lg" className="w-full sm:w-auto">
               {busy === "conectar" ? <Loader2 className="animate-spin" /> : <CalendarSync />} Conectar Google Agenda
             </Button>
             <p className="mt-3 text-[12px] text-muted-foreground">
-              Enquanto o site não está no ar, o Google mostra o aviso de “app não verificado” e a conexão precisa ser renovada a cada 7 dias. No lançamento isso é resolvido.
+              Se o Google mostrar “app não verificado”, toque em Avançado → Continuar.
             </p>
           </motion.div>
         )}
