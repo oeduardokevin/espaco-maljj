@@ -4,7 +4,7 @@ import { useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
 import {
-  AlertTriangle, ArrowLeft, Banknote, Check, ChevronRight, Download, FileText, Hourglass, Loader2, MessageCircle, PenLine, QrCode, ShieldCheck, X,
+  AlertTriangle, ArrowLeft, Banknote, Check, ChevronRight, Download, FileText, Hourglass, Loader2, MessageCircle, PenLine, QrCode, ShieldCheck, Star, X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -22,6 +22,7 @@ import { rise, springBouncy, springSnappy, springSoft, stepVariants, tap } from 
 import { cn } from "@/lib/utils";
 import type { PublicContract } from "@/lib/publicContract";
 import { ClientArea } from "@/components/public/ClientArea";
+import { googleWriteReviewUrl } from "@/lib/google";
 import { PixPanel } from "@/components/public/PayPanels";
 
 type Phase = "leitura" | "pagamento" | "concluido" | "cancelado" | "expirado";
@@ -418,6 +419,24 @@ export default function ContractPage() {
           )}
 
           {/* ── 5. CONCLUÍDO ─────────────────────────────────────── */}
+          {phase === "concluido" && c.google?.place_id && (r.event_date_end ?? r.event_date) < new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" }) && (
+            <motion.a
+              variants={rise}
+              href={googleWriteReviewUrl(c.google.place_id)}
+              target="_blank"
+              rel="noreferrer"
+              onClick={() => track("incluso", "google-avaliar")}
+              whileTap={tap}
+              className="mb-4 flex items-center gap-4 rounded-[24px] border border-gold/45 bg-gradient-to-br from-gold/[0.16] to-gold/[0.04] p-5 text-left shadow-card"
+            >
+              <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gold/25 text-[#E8A317]"><Star className="h-6 w-6 fill-current" /></span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-display text-[19px] font-semibold leading-tight">Como foi a sua festa?</span>
+                <span className="mt-0.5 block text-[13.5px] text-muted-foreground">Conta pra gente no Google — leva menos de um minuto e ajuda outras famílias a conhecerem o espaço.</span>
+                <span className="mt-2 inline-flex items-center gap-1 text-[14px] font-bold text-gold-soft">Avaliar no Google <ChevronRight className="h-4 w-4" /></span>
+              </span>
+            </motion.a>
+          )}
           {phase === "concluido" && (
             <ClientArea
               c={c}

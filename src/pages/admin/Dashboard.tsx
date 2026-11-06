@@ -1,9 +1,11 @@
 import { useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
 import { Link, useNavigate } from "react-router-dom";
 import { motion, type Variants } from "framer-motion";
 import {
   AlertTriangle, ArrowDownRight, ArrowUpRight, Ban, CalendarCheck, CalendarDays, CalendarHeart, CalendarPlus, CheckCircle2,
-  CircleDollarSign, Clock, FileSignature, Gift, Hourglass, PartyPopper, Receipt, Sparkles, Sun, Wallet,
+  CircleDollarSign, Clock, FileSignature, Gift, Hourglass, PartyPopper, Receipt, Sparkles, Star, Sun, Wallet,
 } from "lucide-react";
 import { useAllReservations, useCalendarData, useContracts, useFinanceMonth, usePendingReceipts, useSettings } from "@/data/queries";
 import { useAuth, firstName } from "@/hooks/useAuth";
@@ -41,6 +43,21 @@ export default function Dashboard() {
   const { data: receipts } = usePendingReceipts();
   const { data: settings } = useSettings();
   const { data: fin } = useFinanceMonth(ym);
+  // Festas dos últimos 10 dias sem pedido de avaliação no Google.
+  const { data: toReview } = useQuery({
+    queryKey: ["reservations", "to-review", today],
+    enabled: !!settings?.google_place_id,
+    queryFn: async () => {
+      const d = new Date(today + "T12:00:00"); d.setDate(d.getDate() - 10);
+      const since = d.toISOString().slice(0, 10);
+      const { data, error } = await supabase.from("reservations")
+        .select("id, event_date, event_date_end, status, review_requested_at" as never)
+        .neq("status", "cancelada").gte("event_date", since).lt("event_date", today)
+        .is("review_requested_at" as never, null).order("event_date", { ascending: false });
+      if (error) throw error;
+      return ((data ?? []) as unknown as { id: string; event_date: string; event_date_end: string | null }[]).filter((x) => (x.event_date_end ?? x.event_date) < today);
+    },
+  });
 
   const s = useMemo(() => {
     const list = all ?? [];
@@ -97,6 +114,7 @@ export default function Dashboard() {
   if (c.toSign) tasks.push({ key: "sign", icon: FileSignature, tone: "info", title: `${c.toSign} ${c.toSign === 1 ? "contrato aguardando assinatura" : "contratos aguardando assinatura"}`, sub: "Envie o link pelo WhatsApp", go: () => navigate("/admin/contratos?filtro=aguardando_assinatura") });
   if (s.pre.length) tasks.push({ key: "pre", icon: Hourglass, tone: "warning", title: `${s.pre.length} ${s.pre.length === 1 ? "pré-reserva esperando o sinal" : "pré-reservas esperando o sinal"}`, sub: "A data se libera sozinha se o prazo vencer", go: () => navigate("/admin/contratos") });
   if (s.week.length) tasks.push({ key: "week", icon: Clock, tone: "gold", title: `${s.week.length} ${s.week.length === 1 ? "restante vence" : "restantes vencem"} nos próximos 7 dias`, sub: brl(s.week.reduce((t, x) => t + (x.r.remaining ?? 0), 0)), go: () => navigate("/admin/financeiro?aba=receber") });
+  if (toReview?.length) tasks.push({ key: "review", icon: Star, tone: "gold", title: `${toReview.length} ${toReview.length === 1 ? "festa recente: peça a avaliação" : "festas recentes: peça a avaliação"}`, sub: "Um toque abre o WhatsApp com o link do Google", go: () => navigate(`?reserva=${toReview[0].id}`) });
   if (s.conflicts) tasks.push({ key: "conf", icon: Ban, tone: "danger", title: `${s.conflicts} ${s.conflicts === 1 ? "data com duas reservas" : "datas com duas reservas"}`, sub: "Abra a agenda e decida qual vale", go: () => navigate("/admin/agenda") });
 
   const chips = [

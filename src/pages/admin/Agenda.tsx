@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import {
-  AlertTriangle, ArrowRight, BadgeCheck, CalendarDays, CalendarRange, ChevronLeft, ChevronRight, Eye, FileSignature, Gift, List, Lock,
+  AlertTriangle, ArrowRight, BadgeCheck, CheckCircle2, Star, CalendarDays, CalendarRange, ChevronLeft, ChevronRight, Eye, FileSignature, Gift, List, Lock,
   MessageCircle, PartyPopper, Phone, Plus, Send, Sparkles, Wallet, Wrench,
 } from "lucide-react";
 import {
@@ -21,7 +21,9 @@ import { ContractStatusBadge, ContractViewer } from "@/components/contract/Contr
 import { cn } from "@/lib/utils";
 import { todayISO } from "@/lib/dates";
 import { KIND_LABEL, brl, firstWord, formatPhone, periodShort, timeSlotLabel, waLink } from "@/lib/format";
-import { contractLink } from "@/data/actions";
+import { contractLink, markReviewRequested } from "@/data/actions";
+import { KeepReservationDialog } from "@/components/reservations/KeepReservationDialog";
+import { googleWriteReviewUrl } from "@/lib/google";
 import { STAGE, STAGE_FLOW, stageClass, stageOf, type StageKey } from "@/lib/stage";
 import type { Block, Holiday, ReservationRow } from "@/lib/types";
 import { capVariants } from "@/lib/listMotion";
@@ -107,11 +109,11 @@ function Chip({ r, compact, onOpen }: { r: ReservationRow; compact?: boolean; on
 }
 
 /** Ação principal do card conforme a etapa — a cor diz a importância. */
-function primaryAction(k: StageKey, r: ReservationRow, token: string | null, onOpen: OpenFn) {
+function primaryAction(k: StageKey, r: ReservationRow, token: string | null, onOpen: OpenFn, onKeep: () => void) {
   const first = firstWord(r.client_name);
   switch (k) {
     case "conflito":
-      return { label: "Resolver conflito", icon: AlertTriangle, cls: "bg-destructive text-white hover:brightness-110", onClick: () => onOpen(r.id, "evento") };
+      return { label: "Manter esta reserva", icon: CheckCircle2, cls: "bg-destructive text-white hover:brightness-110", onClick: onKeep };
     case "pre_reserva":
       return { label: "Registrar sinal", icon: Wallet, cls: "glass-gold hover:brightness-110", onClick: () => onOpen(r.id, "pagamentos") };
     case "sem_contrato":
@@ -143,7 +145,13 @@ function ReservationCard({ r, onOpen }: { r: ReservationRow; onOpen: OpenFn }) {
   const total = r.total_value;
   const known = r.payment_status !== "nao_informado";
   const pct = total && total > 0 ? Math.min(100, Math.round((Number(r.paid_total) / total) * 100)) : 0;
-  const act = primaryAction(k, r, contract?.status === "aguardando_assinatura" ? contract.token : null, onOpen);
+  const [keepOpen, setKeepOpen] = useState(false);
+  const act = primaryAction(k, r, contract?.status === "aguardando_assinatura" ? contract.token : null, onOpen, () => setKeepOpen(true));
+  const { data: settings } = useSettings();
+  const past = (r.event_date_end ?? r.event_date) < todayISO() && r.status !== "cancelada";
+  const review = past && settings?.google_place_id
+    ? waLink(r.client_phone, `Oi, ${firstWord(r.client_name)}! Aqui é do Espaço Maljj. Esperamos que a festa tenha sido incrível! Se puder, conta pra gente como foi no Google — leva menos de um minuto e ajuda muito: ${googleWriteReviewUrl(settings.google_place_id)}`)
+    : null;
   const ActIcon = act.icon;
   const multi = !!r.event_date_end && r.kind === "diaria";
 
@@ -220,6 +228,24 @@ function ReservationCard({ r, onOpen }: { r: ReservationRow; onOpen: OpenFn }) {
           </button>
         )}
 
+        {k === "conflito" && (
+          <button type="button" onClick={() => onOpen(r.id, "evento")} className="-mt-1 w-full text-center text-[12.5px] font-semibold text-muted-foreground underline-offset-2 hover:underline">
+            Esta não vale? Abra a ficha e cancele
+          </button>
+        )}
+
+        {review && (
+          <a
+            href={review}
+            target="_blank"
+            rel="noreferrer"
+            onClick={() => { markReviewRequested(r.id).catch(() => undefined); }}
+            className="flex h-10 w-full items-center justify-center gap-2 rounded-full border border-gold/45 bg-gold/[0.08] text-[13px] font-bold text-gold-soft transition hover:bg-gold/[0.14]"
+          >
+            <Star className="h-4 w-4 fill-current" /> Pedir avaliação no Google
+          </a>
+        )}
+
         {/* Contato + secundárias */}
         <div className="grid grid-cols-2 gap-2">
           {wa ? (
@@ -246,6 +272,7 @@ function ReservationCard({ r, onOpen }: { r: ReservationRow; onOpen: OpenFn }) {
         </div>
       </div>
       <ContractViewer contract={contract} clientName={r.client_name} open={viewContract} onOpenChange={setViewContract} />
+      <KeepReservationDialog reservation={r} open={keepOpen} onOpenChange={setKeepOpen} />
     </div>
   );
 }

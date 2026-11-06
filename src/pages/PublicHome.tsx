@@ -6,6 +6,7 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import { Logo } from "@/components/brand/Logo";
 import { Button } from "@/components/ui/button";
 import { VENUE, whatsappLink } from "@/lib/venue";
+import { GoogleRatingPill, useGoogleInfo } from "@/components/public/GoogleRating";
 import { track } from "@/lib/track";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
@@ -15,6 +16,7 @@ const EASE = [0.22, 1, 0.36, 1] as const;
  * valores, calendário e reserva online — entra na etapa 3.
  */
 export default function PublicHome() {
+  const google = useGoogleInfo();
   return (
     <div className="relative flex min-h-[100dvh] flex-col items-center justify-center px-6 text-center">
       <Ambient />
@@ -41,6 +43,11 @@ export default function PublicHome() {
           Piscina aquecida, playground de 3 andares e 12 horas de evento em {VENUE.district}.
           Veja as datas livres e reserve online em poucos minutos.
         </p>
+        {google && (
+          <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: EASE }} className="mt-5">
+            <GoogleRatingPill g={google} where="inicio" />
+          </motion.div>
+        )}
         <div className="mt-8 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
           <Button asChild size="lg">
             <Link to="/reservar" onClick={() => track("cta_reservar", "inicio")}><CalendarHeart /> Ver datas e reservar</Link>

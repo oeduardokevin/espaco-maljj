@@ -90,6 +90,10 @@ export interface Settings {
   capacity: number;
   time_slots: string[];
   backup_email: string | null;
+  google_place_id: string | null;
+  google_rating: number | null;
+  google_reviews: number | null;
+  google_reviews_at: string | null;
 }
 
 export type ContractStatus = "aguardando_assinatura" | "assinado" | "cancelado";

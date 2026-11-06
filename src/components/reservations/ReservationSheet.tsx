@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle, Ban, Banknote, CalendarCheck, CalendarClock, Check, CheckCircle2, CircleDollarSign, Clock, Copy, Eye,
   FilePlus2, FileSignature, Gift, Globe, Image as ImageIcon, Link2, Loader2, MessageCircle, PartyPopper, Pencil, PenLine,
-  Phone, Plus, Receipt as ReceiptIcon, ScanText, Sparkles, StickyNote, Trash2, User, Wallet, X, type LucideIcon,
+  Phone, Plus, Receipt as ReceiptIcon, ScanText, Sparkles, Star, StickyNote, Trash2, User, Wallet, X, type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -15,7 +15,9 @@ import { ReservationForm } from "./ReservationForm";
 import { fetchReservationById, useReservationExtras, useSettings } from "@/data/queries";
 import { daysBetween, dueDate } from "@/lib/finance";
 import { todayISO } from "@/lib/dates";
-import { cancelReservation, contractLink, dbError, deletePayment, generateContract, readReceipt, receiptUrl, rejectReceipt } from "@/data/actions";
+import { KeepReservationDialog } from "./KeepReservationDialog";
+import { googleWriteReviewUrl } from "@/lib/google";
+import { cancelReservation, contractLink, dbError, markReviewRequested, deletePayment, generateContract, readReceipt, receiptUrl, rejectReceipt } from "@/data/actions";
 import { ReceiptAiBadge, ReceiptAiDetails } from "./ReceiptAi";
 import {
   KIND_LABEL, PAYMENT_SHORT, PAYMENT_TONE, brl, dateBR, firstWord, formatPhone, periodLong, periodShort, spanDays, timeSlotLabel, waLink,
@@ -69,6 +71,7 @@ export function ReservationSheet({ reservationId, onClose, initialTab = "evento"
   const [payPreset, setPayPreset] = useState<PaymentPreset | null>(null);
   const [editOpen, setEditOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
+  const [keepOpen, setKeepOpen] = useState(false);
   const [delTarget, setDelTarget] = useState<DeleteTarget | null>(null);
   const [cancelReason, setCancelReason] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
@@ -153,6 +156,10 @@ export function ReservationSheet({ reservationId, onClose, initialTab = "evento"
   }, [extras?.receipts]);
 
   const wa = r ? waLink(r.client_phone) : null;
+  const pastEvent = !!r && r.status !== "cancelada" && (r.event_date_end ?? r.event_date) < todayISO();
+  const waReview = pastEvent && settings?.google_place_id
+    ? waLink(r!.client_phone, `Oi, ${(r!.client_name || "").split(" ")[0]}! Aqui é do Espaço Maljj. Esperamos que a festa tenha sido incrível! Se puder, conta pra gente como foi no Google — leva menos de um minuto e ajuda muito: ${googleWriteReviewUrl(settings.google_place_id)}`)
+    : null;
   const waContract = r && contract
     ? waLink(r.client_phone, `Olá, ${firstWord(r.client_name)}! Aqui é do Espaço Maljj. Segue o contrato da sua reserva para ${dateBR(r.event_date)}. É só abrir, ler e assinar com sua rubrica: ${contractLink(contract.token)}`)
     : null;
@@ -216,7 +223,8 @@ export function ReservationSheet({ reservationId, onClose, initialTab = "evento"
                 {r.conflicts > 0 && r.status !== "cancelada" && (
                   <div className="flex items-start gap-2 rounded-2xl border border-destructive/30 bg-destructive/[0.07] px-4 py-3 text-[14px] text-destructive">
                     <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-                    <span>Há mais {r.conflicts === 1 ? "uma reserva" : `${r.conflicts} reservas`} nesta data. Se esta não vale, use <b>Cancelar reserva</b>.</span>
+                    <span className="flex-1">Há mais {r.conflicts === 1 ? "uma reserva" : `${r.conflicts} reservas`} nesta data. Se esta é a que vale, toque em <b>Manter esta</b>; se não vale, use <b>Cancelar reserva</b>.</span>
+                    <button type="button" onClick={() => setKeepOpen(true)} className="shrink-0 rounded-full bg-destructive px-3 py-1.5 text-[12.5px] font-bold text-white hover:brightness-110">Manter esta</button>
                   </div>
                 )}
 
@@ -258,6 +266,12 @@ export function ReservationSheet({ reservationId, onClose, initialTab = "evento"
                       {wa && (
                         <a href={wa} target="_blank" rel="noreferrer" className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-success px-4 text-[14px] font-semibold text-white hover:brightness-110">
                           <MessageCircle className="h-4 w-4" /> WhatsApp
+                        </a>
+                      )}
+                      {waReview && (
+                        <a href={waReview} target="_blank" rel="noreferrer" onClick={() => { markReviewRequested(r.id).catch(() => undefined); }}
+                          className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full border border-gold/45 bg-gold/[0.08] px-4 text-[14px] font-semibold text-gold-soft hover:bg-gold/[0.14] sm:col-span-2 lg:col-span-1 xl:col-span-2">
+                          <Star className="h-4 w-4 fill-current" /> Pedir avaliação no Google
                         </a>
                       )}
                     </div>
@@ -433,6 +447,7 @@ export function ReservationSheet({ reservationId, onClose, initialTab = "evento"
 
       <ContractViewer contract={contract} clientName={r?.client_name} open={viewContract} onOpenChange={setViewContract} />
       <PaymentDialog preset={payPreset} onClose={() => setPayPreset(null)} onSaved={refresh} />
+      <KeepReservationDialog reservation={r ?? null} open={keepOpen} onOpenChange={setKeepOpen} onDone={refresh} />
       <ReservationForm open={editOpen} onOpenChange={setEditOpen} editing={r ?? null} onSaved={() => refresh()} />
       <DeleteReservationDialog target={delTarget} onClose={() => setDelTarget(null)} onDeleted={onClose} />
 

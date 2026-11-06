@@ -22,4 +22,5 @@ export interface PublicContract {
   payments: { amount: number; paid_at: string; kind: string; method: string }[];
   receipts: { status: "pendente" | "recusado"; created_at: string; amount: number | null }[];
   pix: { key: string; holder: string; bank: string; type?: string | null };
+  google?: { place_id: string; rating: number | null; count: number | null } | null;
 }

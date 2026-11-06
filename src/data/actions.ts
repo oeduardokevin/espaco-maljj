@@ -24,6 +24,19 @@ export async function generateContract(reservationId: string): Promise<Contract>
   return data as Contract;
 }
 
+/** Conflito de data: mantém esta reserva e cancela as outras do(s) mesmo(s) dia(s). Devolve quantas foram canceladas. */
+export async function resolveConflict(keepId: string): Promise<number> {
+  const { data, error } = await supabase.rpc("resolve_conflict" as never, { p_keep: keepId } as never);
+  if (error) throw error;
+  return Number(data ?? 0);
+}
+
+/** Marca que o pedido de avaliação no Google já foi enviado para esta reserva. */
+export async function markReviewRequested(id: string) {
+  const { error } = await supabase.from("reservations").update({ review_requested_at: new Date().toISOString() } as never).eq("id", id);
+  if (error) throw error;
+}
+
 export async function cancelReservation(id: string, reason: string) {
   const { error } = await supabase
     .from("reservations")

@@ -4,9 +4,9 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   AlertCircle, ArrowLeft, ArrowRight, CalendarHeart, Check, ChevronLeft, ChevronRight, Clock, Flame, Gift, Loader2,
-  MapPin, PartyPopper, RotateCcw, Sparkles,
+  MapPin, PartyPopper, RotateCcw, Sparkles, Zap,
 } from "lucide-react";
-import { addMonths, eachDayOfInterval, endOfMonth, endOfWeek, format, isSameMonth, startOfMonth, startOfWeek } from "date-fns";
+import { addDays, addMonths, eachDayOfInterval, endOfMonth, endOfWeek, format, isSameMonth, startOfMonth, startOfWeek } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -24,11 +24,14 @@ import { ADDON_INFO, HIGHLIGHTS, HOURS, INCLUDED, TRUST } from "@/lib/venueConte
 import { rise, springSnappy, springSoft, stepVariants, tap } from "@/lib/motionPresets";
 import { cn } from "@/lib/utils";
 import { track, trackField } from "@/lib/track";
+import { GoogleRatingCard } from "@/components/public/GoogleRating";
+import type { GoogleInfo } from "@/lib/google";
 
 interface Info {
   price_weekday: number; price_weekend: number; addon_gas: number; addon_fliperama: number;
   package_natal: number | null; package_ano_novo: number | null; deposit_percent: number; hold_hours: number;
   capacity: number; time_slots: string[];
+  google?: GoogleInfo | null;
 }
 type Kind = "diaria" | "natal" | "ano_novo";
 type Step = "agenda" | "evento" | "espaco" | "valor" | "dados" | "revisao";
@@ -64,6 +67,19 @@ async function fetchMonth(from: string, to: string) {
 }
 const monthRange = (m: Date) => [iso(startOfWeek(startOfMonth(m))), iso(endOfWeek(endOfMonth(m)))] as const;
 
+/** Agenda inteira aberta (amanhã até o fim da janela) — para achar o próximo mês com data livre. */
+async function fetchWindow(from: string, to: string) {
+  const [avail, hol] = await Promise.all([
+    supabase.rpc("get_availability", { p_from: from, p_to: to }),
+    supabase.from("holidays").select("date").gte("date", from).lte("date", to),
+  ]);
+  if (avail.error) throw avail.error;
+  return {
+    free: ((avail.data as { date: string; state: string }[]) ?? []).filter((a) => a.state === "livre" && a.date >= from && a.date <= to).map((a) => a.date),
+    holidays: new Set(((hol.data as { date: string }[]) ?? []).map((h) => h.date)),
+  };
+}
+
 export default function Reservar() {
   const navigate = useNavigate();
   const qc = useQueryClient();
@@ -89,6 +105,9 @@ export default function Reservar() {
 
   const { data: info } = useInfo();
   const [from, to] = monthRange(cursor);
+  const tomorrow = iso(addDays(new Date(today + "T12:00:00"), 1));
+  const win = useQuery({ queryKey: ["public-window", tomorrow, windowEnd], queryFn: () => fetchWindow(tomorrow, windowEnd), staleTime: 60_000, retry: 1 });
+  const [flash, setFlash] = useState<string | null>(null);
   const month = useQuery({ queryKey: ["public-month", from, to], queryFn: () => fetchMonth(from, to), staleTime: 30_000, retry: 1 });
   // Enquanto o mês não carregou de verdade, nenhuma data fica clicável.
   const monthReady = !!month.data && !!info;
@@ -118,6 +137,42 @@ export default function Reservar() {
     const dow = new Date(d + "T12:00:00").getDay();
     return { kind: "diaria", price: dow === 0 || dow === 6 || holidays?.has(d) ? info.price_weekend : info.price_weekday };
   };
+
+  // Datas livres por mês (só as que dá para reservar online: pacote sem valor fica de fora).
+  const months = useMemo(() => {
+    if (!win.data || !info) return null;
+    const by = new Map<string, { free: number; weekend: number; first: string }>();
+    const hol = new Map([...win.data.holidays].map((h) => [h, ""]));
+    for (const d of win.data.free) {
+      const p = priceOf(d, hol);
+      if (!p || p.price == null) continue;
+      const ym = d.slice(0, 7);
+      const cur = by.get(ym) ?? { free: 0, weekend: 0, first: d };
+      cur.free++;
+      const dow = new Date(d + "T12:00:00").getDay();
+      if (dow === 0 || dow === 6 || win.data.holidays.has(d)) cur.weekend++;
+      by.set(ym, cur);
+    }
+    const list: { ym: string; date: Date; free: number; weekend: number; first: string | null }[] = [];
+    for (let m = minMonth; m <= maxMonth; m = addMonths(m, 1)) {
+      const ym = iso(m).slice(0, 7);
+      const x = by.get(ym);
+      list.push({ ym, date: m, free: x?.free ?? 0, weekend: x?.weekend ?? 0, first: x?.first ?? null });
+    }
+    return list;
+  }, [win.data, info]); // eslint-disable-line react-hooks/exhaustive-deps
+  const nextFree = months?.find((m) => m.first)?.first ?? null;
+  const cursorYm = iso(cursor).slice(0, 7);
+  const cursorInfo = months?.find((m) => m.ym === cursorYm) ?? null;
+  const nextMonthWithFree = months?.find((m) => m.ym > cursorYm && m.free > 0) ?? null;
+
+  function goToMonth(m: Date, highlight?: string | null) {
+    const target = startOfMonth(m);
+    if (target < minMonth || target > maxMonth) return;
+    setMonthDir(target >= cursor ? 1 : -1);
+    setCursor(target);
+    if (highlight) { setFlash(highlight); window.setTimeout(() => setFlash((f) => (f === highlight ? null : f)), 2600); }
+  }
 
   function dayState(d: string): "fora" | "passado" | "ocupado" | "livre" {
     if (d <= today || d > windowEnd) return "passado";
@@ -229,6 +284,47 @@ export default function Reservar() {
             <>
               <StepHeading title="Escolha a sua data" subtitle="Toque em um dia disponível na agenda." />
 
+              {/* Próxima data livre + atalho para os meses com vaga */}
+              {months && nextFree && (
+                <motion.div variants={rise} className="mb-3 space-y-2.5">
+                  <motion.button
+                    whileTap={tap}
+                    onClick={() => { goToMonth(new Date(nextFree + "T12:00:00"), nextFree); track("data", "proxima-livre"); }}
+                    className="flex w-full items-center gap-3 rounded-[22px] border border-gold/40 bg-gradient-to-r from-gold/[0.14] to-gold/[0.04] p-3.5 text-left shadow-card"
+                  >
+                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-gold/20 text-gold-soft"><Zap className="h-5 w-5" /></span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[12px] font-bold uppercase tracking-[0.08em] text-gold-soft">Próxima data disponível</span>
+                      <span className="block text-[15.5px] font-bold leading-tight">{cap(dateBR(nextFree, { weekday: "long", day: "numeric", month: "long" }))}</span>
+                    </span>
+                    <span className="flex shrink-0 items-center gap-0.5 text-[13px] font-bold text-gold-soft">Ver <ChevronRight className="h-4 w-4" /></span>
+                  </motion.button>
+
+                  <div className="no-scrollbar -mx-4 overflow-x-auto px-4">
+                    <div className="flex w-max gap-1.5">
+                      {months.map((m) => {
+                        const on = m.ym === cursorYm;
+                        return (
+                          <motion.button
+                            key={m.ym}
+                            whileTap={tap}
+                            onClick={() => { goToMonth(m.date); track("data", "mes-" + m.ym); }}
+                            className={cn(
+                              "flex min-w-[64px] flex-col items-center rounded-2xl border px-2.5 py-1.5 text-center transition-colors",
+                              on ? "border-espresso bg-espresso text-espresso-fg dark:border-gold dark:bg-gold dark:text-ink"
+                                : m.free ? "border-gold/30 bg-surface hover:border-gold/60" : "border-border bg-tint/[0.03] text-muted-foreground",
+                            )}
+                          >
+                            <span className="text-[12.5px] font-bold capitalize">{format(m.date, "MMM", { locale: ptBR }).replace(".", "")}{m.date.getFullYear() !== minMonth.getFullYear() ? ` ${String(m.date.getFullYear()).slice(2)}` : ""}</span>
+                            <span className={cn("text-[11px] font-semibold", on ? "opacity-80" : m.free ? "text-success" : "")}>{m.free ? `${m.free} livre${m.free > 1 ? "s" : ""}` : "lotado"}</span>
+                          </motion.button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </motion.div>
+              )}
+
               <motion.div variants={rise} className="glass rounded-[28px] p-4 sm:p-5">
                 <div className="mb-3 flex items-center justify-between">
                   <motion.button whileTap={tap} disabled={cursor <= minMonth} onClick={() => shiftMonth(-1)} className="grid h-11 w-11 place-items-center rounded-2xl border border-border bg-tint/[0.03] disabled:opacity-30" aria-label="Mês anterior">
@@ -281,7 +377,11 @@ export default function Reservar() {
                         </p>
                         <p className="mt-0.5 pl-6 text-[12px] text-muted-foreground">
                           {scarcity.level === "esgotado"
-                            ? "Veja o próximo mês: as datas estão saindo rápido."
+                            ? (nextMonthWithFree
+                              ? <button onClick={() => goToMonth(nextMonthWithFree.date, nextMonthWithFree.first)} className="font-bold text-gold-soft underline underline-offset-2">
+                                  Ver {format(nextMonthWithFree.date, "MMMM", { locale: ptBR })}: {nextMonthWithFree.free} {nextMonthWithFree.free === 1 ? "data livre" : "datas livres"} →
+                                </button>
+                              : "Veja o próximo mês: as datas estão saindo rápido.")
                             : scarcity.weekendFree === 0
                               ? "Nenhuma no fim de semana — só dias de semana."
                               : `${scarcity.weekendFree === 1 ? "1 delas é" : `${scarcity.weekendFree} delas são`} em fim de semana ou feriado.`}
@@ -337,6 +437,7 @@ export default function Reservar() {
                               st === "passado" && "text-muted-foreground/35",
                               st === "ocupado" && "bg-destructive/[0.08] text-destructive/75",
                               free && !sel && "border border-gold/25 bg-white/80 text-foreground shadow-[0_1px_0_rgb(255_255_255/0.6)_inset] hover:border-gold/60 dark:bg-white/[0.06]",
+                              flash === k && !sel && "animate-pulse ring-2 ring-gold ring-offset-2 ring-offset-background",
                               sel && "text-ink",
                             )}
                           >
@@ -481,6 +582,10 @@ export default function Reservar() {
                   Ver os {INCLUDED.length} itens inclusos e os horários <ChevronRight className="h-4 w-4" />
                 </motion.button>
               </motion.div>
+
+              {info?.google?.count ? (
+                <motion.div variants={rise} className="mb-3"><GoogleRatingCard g={info.google} where="espaco" /></motion.div>
+              ) : null}
 
               <motion.div variants={rise} className="mb-3 flex items-start gap-3 rounded-[22px] border border-gold/30 bg-gold/[0.07] p-4">
                 <CalendarHeart className="mt-0.5 h-5 w-5 shrink-0 text-gold-soft" />

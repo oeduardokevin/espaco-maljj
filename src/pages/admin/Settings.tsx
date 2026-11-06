@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Loader2, KeyRound, UserRound, Palette, Sun, Moon, CalendarCog, Banknote, FileText, BellRing, CalendarSync, DatabaseBackup, Compass, PlayCircle, MonitorSmartphone, ChevronLeft, ChevronRight, Settings as SettingsIcon } from "lucide-react";
+import { Loader2, KeyRound, UserRound, Palette, Sun, Moon, CalendarCog, Banknote, FileText, BellRing, CalendarSync, DatabaseBackup, Compass, PlayCircle, MonitorSmartphone, ChevronLeft, ChevronRight, Star, Settings as SettingsIcon } from "lucide-react";
 import { ToneIcon } from "@/components/kit";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -18,6 +18,7 @@ import { ContractTemplateSettings } from "@/components/settings/ContractTemplate
 import { GoogleCalendarSettings } from "@/components/settings/GoogleCalendarSettings";
 import { BackupSettings } from "@/components/settings/BackupSettings";
 import { NotificationSettings } from "@/components/settings/NotificationSettings";
+import { GoogleReviewsSettings } from "@/components/settings/GoogleReviewsSettings";
 import { openTour } from "@/components/onboarding/tour";
 
 const TABS = [
@@ -26,6 +27,7 @@ const TABS = [
   { id: "valores", label: "Valores e Pix", icon: Banknote, group: "Espaço", hint: "Diárias, adicionais, sinal e chave Pix" },
   { id: "feriados", label: "Feriados", icon: CalendarCog, group: "Espaço", hint: "Cobrados como fim de semana" },
   { id: "contrato", label: "Modelo de contrato", icon: FileText, group: "Espaço", hint: "Texto e campos automáticos" },
+  { id: "avaliacoes", label: "Avaliações do Google", icon: Star, group: "Espaço", hint: "Nota no site e pedidos de avaliação" },
   { id: "google", label: "Google Agenda", icon: CalendarSync, group: "Integrações", hint: "Reservas no celular" },
   { id: "backup", label: "Backup", icon: DatabaseBackup, group: "Integrações", hint: "Cópia semanal no Drive" },
   { id: "avisos", label: "Notificações", icon: BellRing, group: "Avisos", hint: "Celular, computador e testes" },
@@ -141,6 +143,7 @@ export default function Settings() {
       {tab === "valores" && <div className="space-y-3"><PricesSettings /><ReceiptAiSettings /></div>}
       {tab === "feriados" && <HolidaysSettings />}
       {tab === "contrato" && <ContractTemplateSettings />}
+      {tab === "avaliacoes" && <GoogleReviewsSettings />}
       {tab === "google" && <GoogleCalendarSettings />}
       {tab === "backup" && <BackupSettings />}
       {tab === "avisos" && <NotificationSettings />}
