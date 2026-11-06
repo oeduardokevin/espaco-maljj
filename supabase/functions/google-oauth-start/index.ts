@@ -33,7 +33,7 @@ Deno.serve(async (req) => {
   const { data: prof } = await admin.from("profiles").select("id").eq("id", u.user.id).maybeSingle();
   if (!prof) return json({ error: "Sem permissão." }, 403);
 
-  let body: { return_to?: string };
+  let body: { return_to?: string; to?: string };
   try { body = await req.json(); } catch { body = {}; }
   let returnTo = "";
   try {
@@ -42,7 +42,8 @@ Deno.serve(async (req) => {
     const okHost = /^(app\.)?espacomaljj\.com\.br$/.test(url.hostname) || /^espaco-maljj[a-z0-9-]*\.vercel\.app$/.test(url.hostname)
       || url.hostname === "localhost" || url.hostname === "127.0.0.1";
     if (!/^https?:$/.test(url.protocol) || !okHost) throw new Error();
-    returnTo = `${url.origin}/admin/configuracoes`;
+    // Pela apresentação (onboarding) volta para o painel, que reabre no passo do Google.
+    returnTo = body.to === "tour" ? `${url.origin}/admin` : `${url.origin}/admin/configuracoes`;
   } catch {
     return json({ error: "Endereço de retorno inválido." }, 400);
   }

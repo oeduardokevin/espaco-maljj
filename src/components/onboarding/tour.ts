@@ -1,6 +1,19 @@
 /** Abre a apresentação do sistema de qualquer tela (ex.: Configurações). */
 export const TOUR_EVENT = "maljj:tour";
-export type TourStart = "instalar" | "permitir" | undefined;
+export type TourStart = "instalar" | "permitir" | "google" | "drive" | undefined;
+
+/** Passo da apresentação para onde voltar depois do login do Google. */
+export const TOUR_RETURN_KEY = "maljj-tour-volta";
+export function rememberTourReturn(step: "google" | "drive") {
+  try { sessionStorage.setItem(TOUR_RETURN_KEY, step); } catch { /* sem armazenamento: volta para o início */ }
+}
+export function takeTourReturn(): "google" | "drive" | null {
+  try {
+    const v = sessionStorage.getItem(TOUR_RETURN_KEY);
+    sessionStorage.removeItem(TOUR_RETURN_KEY);
+    return v === "google" || v === "drive" ? v : null;
+  } catch { return null; }
+}
 
 export function openTour(start?: TourStart) {
   window.dispatchEvent(new CustomEvent<TourStart>(TOUR_EVENT, { detail: start }));

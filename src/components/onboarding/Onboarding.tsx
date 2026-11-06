@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowLeft, ArrowRight, BellRing, CalendarDays, CalendarSync, Check, CheckCircle2, ChevronRight, CircleDollarSign,
-  DatabaseBackup, Download, FileSignature, Globe, LayoutDashboard, Loader2, Lock, MoreHorizontal, PartyPopper,
+  DatabaseBackup, Download, ExternalLink, FileSignature, Globe, HardDrive, LayoutDashboard, Loader2, Lock, MoreHorizontal, PartyPopper, RefreshCw,
   ScanLine, Send, Share, ShieldCheck, Smartphone, SquarePlus, Users, Wallet, X,
   type LucideIcon,
 } from "lucide-react";
@@ -16,7 +16,9 @@ import { currentSubscription, enablePush, isIOS, pushSupported, sendTestPush } f
 import { canPromptInstall, isStandalonePWA, onInstallAvailability, promptInstall } from "@/lib/pwa";
 import { cn } from "@/lib/utils";
 import { appOrigin, siteOrigin } from "@/lib/hosts";
-import { dismissPushPrompt, pushPromptDismissed, TOUR_EVENT, type TourStart } from "./tour";
+import { dismissPushPrompt, pushPromptDismissed, rememberTourReturn, takeTourReturn, TOUR_EVENT, type TourStart } from "./tour";
+import { useGoogleStatus } from "@/data/queries";
+import { toast } from "sonner";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
@@ -449,6 +451,86 @@ function PermissionStep({ onEnabled }: { onEnabled?: () => void }) {
   );
 }
 
+/* ─────────────────────── Conectar Google ─────────────────────── */
+
+const GOOGLE_MOTIVO: Record<string, string> = {
+  negado: "Você não autorizou no Google. Tente de novo e toque em Permitir.",
+  expirou: "O link expirou. Toque no botão de novo.",
+  permissao: "Marque a permissão do Google Agenda na tela do Google.",
+  token: "O Google não liberou o acesso. Tente de novo.",
+  agenda: "Não foi possível criar a agenda no Google. Tente de novo.",
+  falha: "Algo deu errado na conexão. Tente de novo.",
+};
+
+/** Botão que leva ao login do Google e, na volta, mostra "Conectado". Serve para a Agenda e para o Drive. */
+function GoogleConnectStep({ kind }: { kind: "google" | "drive" }) {
+  const { data: g, isLoading } = useGoogleStatus(true);
+  const [busy, setBusy] = useState(false);
+
+  const linked = g?.status === "conectado";
+  const ok = kind === "google" ? linked : linked && !!g?.drive;
+  const broken = g?.status === "erro";
+
+  async function connect() {
+    setBusy(true);
+    rememberTourReturn(kind);
+    const { data, error } = await supabase.functions.invoke("google-oauth-start", { body: { return_to: window.location.origin, to: "tour" } });
+    const url = (data as { url?: string } | null)?.url;
+    if (error || !url) {
+      setBusy(false);
+      let msg = (data as { error?: string } | null)?.error;
+      if (!msg && error && "context" in error) { try { msg = (await (error as { context: Response }).context.json()).error; } catch { /* sem detalhe */ } }
+      toast.error(msg || "Não foi possível abrir o login do Google.");
+      return;
+    }
+    window.location.href = url;
+  }
+
+  if (isLoading || !g) return <div className="skeleton h-24 rounded-2xl" />;
+
+  if (ok) {
+    return (
+      <motion.div initial={{ scale: 0.96, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="space-y-3">
+        <div className="flex items-center gap-3 rounded-2xl border border-success/30 bg-success/[0.07] p-4">
+          <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 420, damping: 18, delay: 0.1 }}>
+            <CheckCircle2 className="h-8 w-8 shrink-0 text-success" />
+          </motion.span>
+          <div className="min-w-0 flex-1">
+            <p className="font-bold">{kind === "google" ? "Google Agenda conectado" : "Backup no Drive conectado"}</p>
+            <p className="truncate text-[13px] text-muted-foreground">{g.email ?? "Conta Google"}</p>
+          </div>
+        </div>
+        <p className="text-[13px] text-muted-foreground">
+          {kind === "google"
+            ? "As reservas já estão indo para a agenda “Espaço Maljj — Reservas”."
+            : "Todo domingo uma cópia de tudo vai para a pasta “Espaço Maljj — Backups”."}
+        </p>
+        {kind === "google" && (
+          <Button asChild variant="outline" className="w-full"><a href="https://calendar.google.com" target="_blank" rel="noreferrer"><ExternalLink /> Abrir o Google Agenda</a></Button>
+        )}
+      </motion.div>
+    );
+  }
+
+  const needsDriveOnly = kind === "drive" && linked && !g.drive;
+  return (
+    <div className="space-y-3">
+      {broken && (
+        <p className="rounded-xl bg-destructive/10 px-3 py-2 text-[13px] font-medium text-destructive">A conexão com o Google caiu. Entre de novo para religar.</p>
+      )}
+      <Button size="lg" className="h-14 w-full text-[16px]" onClick={connect} disabled={busy}>
+        {busy ? <Loader2 className="animate-spin" /> : broken ? <RefreshCw /> : kind === "google" ? <CalendarSync /> : <HardDrive />}
+        {broken ? "Reconectar com o Google" : needsDriveOnly ? "Liberar o Drive no Google" : "Entrar com o Google"}
+      </Button>
+      <ul className="space-y-1.5 text-[12.5px] text-muted-foreground">
+        <li>• Use a conta Google da dona do espaço.</li>
+        <li>• Na tela do Google, deixe marcadas as permissões {kind === "google" ? "da Agenda e do Drive" : "do Drive"}.</li>
+        <li>• Se aparecer “app não verificado”, toque em Avançado → Continuar.</li>
+      </ul>
+    </div>
+  );
+}
+
 /* ─────────────────────────── Roteiro ─────────────────────────── */
 
 type Step = {
@@ -544,11 +626,18 @@ function useSteps(mode: "full" | "device", name: string): Step[] {
         art: <ArtClients />,
       },
       {
-        id: "google", icon: CalendarSync, eyebrow: "Google",
-        title: "Agenda no celular e backup automático",
-        text: "As reservas aparecem no Google Agenda, com lembrete um dia antes. Todo domingo sai um backup completo no Google Drive.",
-        points: ["Se o Google desconectar, um aviso vermelho com Reconectar aparece no topo", "Backup na hora: Configurações → Backup"],
+        id: "google", icon: CalendarSync, eyebrow: "Google Agenda",
+        title: "Conecte o Google Agenda",
+        text: "Cada reserva aparece sozinha no Google Agenda, com a cor da etapa e lembrete um dia antes.",
         art: <ArtGoogle />,
+        body: <GoogleConnectStep kind="google" />,
+      },
+      {
+        id: "drive", icon: HardDrive, eyebrow: "Backup",
+        title: "Ligue o backup no Google Drive",
+        text: "Todo domingo o sistema guarda uma cópia completa (clientes, reservas, contratos e financeiro) no seu Drive.",
+        points: ["Backup na hora: Configurações → Backup"],
+        body: <GoogleConnectStep kind="drive" />,
       },
       {
         id: "avisos", icon: BellRing, eyebrow: "Avisos",
@@ -745,6 +834,23 @@ export function OnboardingHost() {
       .catch(() => undefined);
     return () => { alive = false; };
   }, [profile?.id, profile?.tour_done_at, profile?.must_change_password]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Volta do login do Google feito pela apresentação.
+  const qc = useQueryClient();
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const res = url.searchParams.get("google");
+    if (!res) return;
+    const step = takeTourReturn();
+    if (!step) return; // veio das Configurações: lá mesmo trata
+    url.searchParams.delete("google"); url.searchParams.delete("motivo");
+    const motivo = new URLSearchParams(window.location.search).get("motivo") ?? "falha";
+    window.history.replaceState(null, "", url.pathname + (url.search ? url.search : "") + url.hash);
+    qc.invalidateQueries({ queryKey: ["google-status"] });
+    if (res === "ok") toast.success("Google conectado!");
+    else toast.error(GOOGLE_MOTIVO[motivo] ?? GOOGLE_MOTIVO.falha);
+    setOpen({ mode: "full", start: step, manual: true });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Pedido pelo Configurações.
   useEffect(() => {
