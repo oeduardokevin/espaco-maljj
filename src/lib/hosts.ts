@@ -4,6 +4,8 @@
  *  - app   (VITE_APP_URL,  ex.: https://app.espacomaljj.com.br)  → login, painel e o app instalado (PWA)
  * Em qualquer outro endereço (vercel.app, localhost) tudo funciona junto, sem redirecionar.
  */
+import { demoOrigin, isDemo } from "@/demo/mode";
+
 const clean = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim().replace(/\/+$/, "") : null);
 const SITE = clean(import.meta.env.VITE_SITE_URL);
 const APP = clean(import.meta.env.VITE_APP_URL);
@@ -15,15 +17,16 @@ const APP_HOST = hostOf(APP);
 export type HostKind = "site" | "app" | "any";
 
 export function hostKind(hostname = typeof window !== "undefined" ? window.location.hostname : ""): HostKind {
+  if (isDemo()) return "any";
   if (APP_HOST && hostname === APP_HOST) return "app";
   if (SITE_HOST && (hostname === SITE_HOST || hostname === `www.${SITE_HOST}`)) return "site";
   return "any";
 }
 
 /** Endereço público do site (links de contrato, links para divulgar). */
-export const siteOrigin = () => SITE ?? window.location.origin;
+export const siteOrigin = () => (isDemo() ? demoOrigin() : SITE ?? window.location.origin);
 /** Endereço do painel/app. */
-export const appOrigin = () => APP ?? window.location.origin;
+export const appOrigin = () => (isDemo() ? demoOrigin() : APP ?? window.location.origin);
 
 const PANEL = /^\/(admin|entrar|primeiro-acesso|app)(\/|$)/;
 const PUBLIC = /^\/(reservar|contrato|privacidade|termos|bio)(\/|$)/;

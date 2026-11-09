@@ -3,6 +3,8 @@
  * iPhone: só funciona com o painel instalado na Tela de Início (iOS 16.4+), aberto pelo ícone.
  */
 import { supabase } from "@/integrations/supabase/client";
+import { isDemo } from "@/demo/mode";
+import { toast } from "sonner";
 
 export const pushSupported = () =>
   typeof window !== "undefined" && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
@@ -24,7 +26,11 @@ export async function swRegistration(): Promise<ServiceWorkerRegistration> {
   return navigator.serviceWorker.ready;
 }
 
+const DEMO_PUSH = "demo-push-on";
+const demoOn = () => { try { return localStorage.getItem(DEMO_PUSH) === "1"; } catch { return false; } };
+
 export async function currentSubscription(): Promise<PushSubscription | null> {
+  if (isDemo()) return demoOn() ? ({ endpoint: "https://demonstracao.invalid/aparelho", unsubscribe: async () => true } as unknown as PushSubscription) : null;
   if (!pushSupported()) return null;
   const reg = await navigator.serviceWorker.getRegistration("/");
   return (await reg?.pushManager.getSubscription()) ?? null;
@@ -39,6 +45,12 @@ function deviceLabel() {
 
 /** Pede permissão e cadastra este aparelho. Devolve uma mensagem de erro amigável ou null. */
 export async function enablePush(): Promise<string | null> {
+  if (isDemo()) {
+    try { localStorage.setItem(DEMO_PUSH, "1"); } catch { /* segue */ }
+    await supabase.from("push_subscriptions").delete().eq("endpoint", "https://demonstracao.invalid/aparelho");
+    await supabase.from("push_subscriptions").insert({ endpoint: "https://demonstracao.invalid/aparelho", label: deviceLabel() });
+    return null;
+  }
   if (!pushSupported()) {
     return isIOS() && !isStandalone()
       ? "No iPhone, primeiro instale o painel na Tela de Início (Compartilhar → Adicionar à Tela de Início) e abra por lá."
@@ -66,6 +78,11 @@ export async function enablePush(): Promise<string | null> {
 }
 
 export async function disablePush() {
+  if (isDemo()) {
+    try { localStorage.removeItem(DEMO_PUSH); } catch { /* segue */ }
+    await supabase.from("push_subscriptions").delete().eq("endpoint", "https://demonstracao.invalid/aparelho");
+    return;
+  }
   const sub = await currentSubscription();
   if (!sub) return;
   await supabase.from("push_subscriptions").delete().eq("endpoint", sub.endpoint);
@@ -80,6 +97,10 @@ export async function sendTestPush(): Promise<{ sent: number; devices: number }>
 
 /** Mostra um aviso só neste aparelho, sem passar pelo servidor (confere permissão e service worker). */
 export async function testHere(): Promise<string | null> {
+  if (isDemo()) {
+    toast("Nova pré-reserva pelo site", { description: "Camila Souza · sáb · 10h às 22h · R$ 900,00. Aguardando assinatura e sinal.", duration: 6000 });
+    return null;
+  }
   if (!pushSupported()) return "Este aparelho não aceita notificações por aqui.";
   if (Notification.permission !== "granted") return "Este aparelho ainda não deu permissão para notificações.";
   const reg = await swRegistration();

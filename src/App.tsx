@@ -12,6 +12,10 @@ import { Button } from "@/components/ui/button";
 import { isStandalonePWA } from "@/lib/pwa";
 import { pageName, track } from "@/lib/track";
 import { hostKind, wrongHostTarget } from "@/lib/hosts";
+import { DEMO_BASE, isDemo } from "@/demo/mode";
+
+const DemoBar = lazy(() => import("@/demo/DemoBar"));
+const DEMO = isDemo();
 
 const AdminLayout = lazy(() => import("@/components/layout/AdminLayout"));
 const PublicHome = lazy(() => import("@/pages/PublicHome"));
@@ -120,12 +124,14 @@ export default function App() {
       <MotionConfig reducedMotion="user">
         <TooltipProvider delayDuration={300}>
           <AuthProvider>
-            <BrowserRouter>
-              <PageTracker />
+            <BrowserRouter basename={DEMO ? DEMO_BASE : undefined}>
+              {!DEMO && <PageTracker />}
               <HostGuard>
               <Suspense fallback={<BootScreen />}>
                 <Routes>
-                  <Route path="/" element={<PublicRoot />} />
+                  <Route path="/" element={DEMO ? <Navigate to="/admin" replace /> : <PublicRoot />} />
+                  {DEMO && <Route path="/entrar" element={<Navigate to="/admin" replace />} />}
+                  {DEMO && <Route path="/primeiro-acesso" element={<Navigate to="/admin" replace />} />}
                   <Route path="/app" element={<AppEntry />} />
                   <Route path="/bio" element={<Navigate to={BIO_TARGET} replace />} />
                   <Route path="/reservar" element={<Reservar />} />
@@ -156,6 +162,7 @@ export default function App() {
               </Suspense>
               </HostGuard>
               <Toaster />
+              {DEMO && <Suspense fallback={null}><DemoBar /></Suspense>}
             </BrowserRouter>
           </AuthProvider>
         </TooltipProvider>

@@ -10,6 +10,7 @@
  */
 
 import { hostKind, isStaffBrowser } from "@/lib/hosts";
+import { isDemo } from "@/demo/mode";
 
 const URL_ = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.replace(/\/+$/, "");
 const KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined;
@@ -45,7 +46,7 @@ function write(key: string, v: unknown) {
 
 /** Quem não deve ser contado: equipe logada, robôs, navegador automatizado, pré-visualizações. */
 export function trackingDisabled(): boolean {
-  if (typeof window === "undefined" || !URL_ || !KEY) return true;
+  if (typeof window === "undefined" || !URL_ || !KEY || isDemo()) return true; // demonstração nunca conta visita
   try { if (localStorage.getItem("maljj-track-dev") === "1") return false; } catch { /* segue */ } // só para testes
   if ((navigator as Navigator & { webdriver?: boolean }).webdriver) return true;
   if (/bot|crawl|spider|slurp|preview|headless|lighthouse|vercel/i.test(navigator.userAgent)) return true;

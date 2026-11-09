@@ -2,6 +2,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { sharedRequest } from "@/lib/sharedRequest";
+import { isDemo } from "@/demo/mode";
+import { toast } from "sonner";
 
 export type Role = "owner" | "admin";
 
@@ -87,6 +89,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const refreshProfile = useCallback(() => loadProfile(session), [loadProfile, session]);
 
   const signOut = useCallback(async () => {
+    if (isDemo()) { toast.info("Na demonstração você não precisa sair. É só fechar a página."); return; }
     await supabase.auth.signOut();
     setProfile(null);
     setSession(null);

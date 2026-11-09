@@ -6,10 +6,11 @@ import "./index.css";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { isChunkLoadError, reloadForStaleChunk } from "./lib/chunkReload";
 import { hostKind } from "./lib/hosts";
+import { isDemo } from "./demo/mode";
 
 // O app instalável (PWA) é o painel: o manifesto só existe no app.espacomaljj.com.br
 // (e nos endereços de teste). No site dos clientes o navegador não oferece instalar o painel.
-if (hostKind() !== "site") {
+if (!isDemo() && hostKind() !== "site") {
   const link = document.createElement("link");
   link.rel = "manifest";
   link.href = "/manifest.json";
@@ -48,7 +49,10 @@ function BootstrapError({ title, description }: { title: string; description: st
 }
 
 async function bootstrap() {
-  if (!import.meta.env.VITE_SUPABASE_URL || !import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY) {
+  if (isDemo()) {
+    const { installDemo } = await import("./demo/install");
+    installDemo();
+  } else if (!import.meta.env.VITE_SUPABASE_URL || !import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY) {
     root.render(
       <BootstrapError
         title="Configuração incompleta"
@@ -75,7 +79,9 @@ async function bootstrap() {
 
 void bootstrap();
 
-if ("serviceWorker" in navigator && import.meta.env.PROD) {
+if (isDemo()) {
+  // Demonstração: sem service worker (nada de cache nem notificações reais).
+} else if ("serviceWorker" in navigator && import.meta.env.PROD) {
   window.addEventListener("load", () => {
     navigator.serviceWorker.register("/sw.js").catch((err) => console.error("[SW] Falha ao registrar:", err));
   });
