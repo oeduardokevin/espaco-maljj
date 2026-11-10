@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Check, Copy, ExternalLink, LogOut } from "lucide-react";
+import { Check, Copy, ExternalLink, LogOut, RotateCcw, Trash2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 type Lead = {
   id: string; n: number; nome: string; bairro: string | null; cidade: string; telefone: string;
   avaliacoes: number; maps: string | null; indicado: boolean; contatado: boolean;
-  status: string; nota: string; por: string | null; em: string | null;
+  status: string; nota: string; por: string | null; em: string | null; removido: boolean;
 };
 
 const STATUS: [string, string][] = [
@@ -90,9 +90,15 @@ export default function Prospeccao() {
   const setStatus = (r: Lead, v: string) =>
     save(r, v && !r.contatado ? { status: v, contatado: true, por: who, em: new Date().toISOString() } : { status: v });
 
+  const remove = (r: Lead, v: boolean) => save(r, { removido: v });
+  const active = useMemo(() => rows.filter((r) => !r.removido), [rows]);
+  const removed = rows.length - active.length;
+
   const visible = useMemo(() => {
     const nq = norm(q), dq = digits(q);
     return rows.filter((r) => {
+      if (state === "trash") return r.removido;
+      if (r.removido) return false;
       if (city && r.cidade !== city) return false;
       if (state === "todo" && r.contatado) return false;
       if (state === "done" && !r.contatado) return false;
@@ -102,8 +108,8 @@ export default function Prospeccao() {
     });
   }, [rows, q, city, state]);
 
-  const done = rows.filter((r) => r.contatado).length;
-  const meet = rows.filter((r) => r.status === "reuniao").length;
+  const done = active.filter((r) => r.contatado).length;
+  const meet = active.filter((r) => r.status === "reuniao").length;
 
   // ——— entrada ———
   if (authed !== true || !who) {
@@ -129,10 +135,10 @@ export default function Prospeccao() {
         </div>
 
         <div className="mt-5 flex flex-wrap gap-2.5" aria-live="polite">
-          <Stat label="Espaços" v={rows.length} />
+          <Stat label="Espaços" v={active.length} />
           <Stat label="Contatados" v={done} />
           <Stat label="Reuniões marcadas" v={meet} ok />
-          <Stat label="Falta ligar" v={rows.length - done} />
+          <Stat label="Falta ligar" v={active.length - done} />
         </div>
 
         <div className="mt-6 flex gap-1 border-b">
@@ -149,8 +155,8 @@ export default function Prospeccao() {
             <div className="sticky top-0 z-10 -mx-4 mt-2 flex flex-wrap items-center gap-2 border-b bg-muted/80 px-4 py-3 backdrop-blur">
               <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar nome, bairro ou telefone" aria-label="Buscar" className="min-w-0 flex-1 basis-56 bg-card" />
               <Seg value={city} onChange={setCity} opts={[["", "Todas"], ["Ribeirão das Neves", "Ribeirão das Neves"], ["Belo Horizonte", "BH"]]} />
-              <Seg value={state} onChange={setState} opts={[["", "Todos"], ["todo", "Falta ligar"], ["done", "Contatados"], ["meet", "Reunião"]]} />
-              <span className="w-full text-xs text-muted-foreground sm:ml-auto sm:w-auto">{visible.length} de {rows.length} espaços</span>
+              <Seg value={state} onChange={setState} opts={[["", "Todos"], ["todo", "Falta ligar"], ["done", "Contatados"], ["meet", "Reunião"], ...(removed ? [["trash", `Removidos (${removed})`] as [string, string]] : [])]} />
+              <span className="w-full text-xs text-muted-foreground sm:ml-auto sm:w-auto">{visible.length} de {state === "trash" ? removed : active.length} espaços</span>
             </div>
 
             <div className="mt-3.5 flex flex-col gap-2">
@@ -158,7 +164,7 @@ export default function Prospeccao() {
               {rows.length > 0 && !visible.length && <Empty>Nenhum espaço com esses filtros.</Empty>}
               {visible.map((r) => (
                 <Row key={r.id} r={r} onCheck={() => check(r)} onStatus={(v) => setStatus(r, v)}
-                  onNote={(v) => save(r, { nota: v })} onFocus={(f) => { editing.current = f; }} />
+                  onNote={(v) => save(r, { nota: v })} onRemove={(v) => remove(r, v)} onFocus={(f) => { editing.current = f; }} />
               ))}
             </div>
             <p className="mt-6 text-xs text-muted-foreground">Nomes, telefones e avaliações tirados do Google Maps em 9 de novembro de 2026. Confira o número no Maps se algum não atender. “Indicado” marca os espaços que o Eduardo separou.</p>
@@ -232,9 +238,10 @@ function CopyBtn({ text, label = "Copiar" }: { text: string; label?: string }) {
   );
 }
 
-function Row({ r, onCheck, onStatus, onNote, onFocus }: {
-  r: Lead; onCheck: () => void; onStatus: (v: string) => void; onNote: (v: string) => void; onFocus: (f: boolean) => void;
+function Row({ r, onCheck, onStatus, onNote, onFocus, onRemove }: {
+  r: Lead; onCheck: () => void; onStatus: (v: string) => void; onNote: (v: string) => void; onFocus: (f: boolean) => void; onRemove: (v: boolean) => void;
 }) {
+  const [ask, setAsk] = useState(false);
   const [nota, setNota] = useState(r.nota);
   useEffect(() => setNota(r.nota), [r.nota]);
   const link = r.maps ?? "#";
@@ -267,6 +274,19 @@ function Row({ r, onCheck, onStatus, onNote, onFocus }: {
           className={`w-full rounded-lg border bg-card px-2.5 py-1.5 text-[13px] ${r.status === "reuniao" ? "font-bold text-emerald-700" : ""}`}>
           {STATUS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
         </select>
+        <div className="flex items-center justify-end gap-2 text-xs">
+          {r.removido ? (
+            <button onClick={() => onRemove(false)} className="inline-flex items-center gap-1 rounded-lg border px-2 py-1 font-bold hover:border-primary hover:text-primary"><RotateCcw className="h-3 w-3" />Restaurar</button>
+          ) : ask ? (
+            <>
+              <span className="text-muted-foreground">Tirar da lista?</span>
+              <button onClick={() => { setAsk(false); onRemove(true); }} className="rounded-lg bg-destructive px-2 py-1 font-bold text-destructive-foreground">Remover</button>
+              <button onClick={() => setAsk(false)} className="rounded-lg border px-2 py-1 font-bold">Cancelar</button>
+            </>
+          ) : (
+            <button onClick={() => setAsk(true)} aria-label={`Remover ${r.nome} da lista`} title="Remover da lista" className="inline-flex items-center gap-1 rounded-lg border px-2 py-1 font-bold text-muted-foreground hover:border-destructive hover:text-destructive"><Trash2 className="h-3 w-3" />Remover</button>
+          )}
+        </div>
         <input value={nota} maxLength={500} onChange={(e) => setNota(e.target.value)} placeholder="Anotação (nome, horário, retorno…)" aria-label={`Anotação sobre ${r.nome}`}
           onFocus={() => onFocus(true)} onBlur={() => { onFocus(false); if (nota !== r.nota) onNote(nota); }}
           className="w-full rounded-lg border bg-card px-2.5 py-1.5 text-[13px]" />
