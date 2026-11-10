@@ -33,13 +33,14 @@ const Clients = lazy(() => import("@/pages/admin/Clients"));
 const Financial = lazy(() => import("@/pages/admin/Financial"));
 const Reports = lazy(() => import("@/pages/admin/Reports"));
 const Settings = lazy(() => import("@/pages/admin/Settings"));
+const Prospeccao = lazy(() => import("@/pages/Prospeccao"));
 const SiteMetrics = lazy(() => import("@/pages/admin/SiteMetrics"));
 
 /** Métricas do site: conta cada página pública aberta (o painel e o login não entram). */
 function PageTracker() {
   const { pathname } = useLocation();
   useEffect(() => {
-    if (hostKind() === "app" || /^\/(admin|entrar|primeiro-acesso|app|bio)(\/|$)/.test(pathname)) return;
+    if (hostKind() === "app" || /^\/(admin|entrar|primeiro-acesso|app|bio|prospeccao|prospec%C3%A7%C3%A3o|prospecção)(\/|$)/.test(pathname)) return;
     track("pagina", pageName(pathname));
   }, [pathname]);
   return null;
@@ -132,6 +133,8 @@ export default function App() {
                   <Route path="/" element={DEMO ? <Navigate to="/admin" replace /> : <PublicRoot />} />
                   {DEMO && <Route path="/entrar" element={<Navigate to="/admin" replace />} />}
                   {DEMO && <Route path="/primeiro-acesso" element={<Navigate to="/admin" replace />} />}
+                  {!DEMO && <Route path="/prospeccao" element={<Prospeccao />} />}
+                  {!DEMO && <Route path="/prospecção" element={<Navigate to="/prospeccao" replace />} />}
                   <Route path="/app" element={<AppEntry />} />
                   <Route path="/bio" element={<Navigate to={BIO_TARGET} replace />} />
                   <Route path="/reservar" element={<Reservar />} />

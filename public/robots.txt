@@ -4,3 +4,4 @@ Disallow: /admin
 Disallow: /entrar
 Disallow: /app
 Disallow: /demonstracao
+Disallow: /prospeccao
