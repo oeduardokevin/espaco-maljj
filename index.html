@@ -20,13 +20,15 @@
     <meta property="og:locale" content="pt_BR" />
     <!-- Atenção: se mudar o script abaixo, atualize o hash sha256 dele no vercel.json (Content-Security-Policy). -->
     <script>
-      // Aplica o tema salvo antes de desenhar a tela (evita piscar). Padrão: claro.
+      // Aplica o tema salvo antes de desenhar a tela (evita piscar). Padrão: escuro.
       try {
-        if (localStorage.getItem("maljj:tema") === "dark") {
+        if (localStorage.getItem("maljj:tema") !== "light") {
           document.documentElement.classList.add("dark");
           document.querySelector('meta[name="theme-color"]').setAttribute("content", "#0B0B0B");
         }
-      } catch (e) {}
+      } catch (e) {
+        document.documentElement.classList.add("dark");
+      }
     </script>
     <style>
       html, body, #boot { background: #F1ECE3; }

@@ -282,7 +282,7 @@ export default function Reservar() {
           {/* ── 1. AGENDA ─────────────────────────────────────────── */}
           {step === "agenda" && (
             <>
-              <StepHeading title="Escolha a sua data" subtitle="Toque em um dia disponível na agenda." />
+              <h1 className="sr-only">Escolha a sua data</h1>
 
               {/* Próxima data livre + atalho para os meses com vaga */}
               {months && nextFree && (
@@ -290,14 +290,14 @@ export default function Reservar() {
                   <motion.button
                     whileTap={tap}
                     onClick={() => { goToMonth(new Date(nextFree + "T12:00:00"), nextFree); track("data", "proxima-livre"); }}
-                    className="flex w-full items-center gap-3 rounded-[22px] border border-gold/40 bg-gradient-to-r from-gold/[0.14] to-gold/[0.04] p-3.5 text-left shadow-card"
+                    className="flex w-full items-center gap-3 rounded-[24px] border-2 border-gold/60 bg-gradient-to-r from-gold/[0.24] to-gold/[0.07] p-4 text-left shadow-card"
                   >
-                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-gold/20 text-gold-soft"><Zap className="h-5 w-5" /></span>
+                    <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gold/25 text-gold-soft"><Zap className="h-6 w-6" /></span>
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[12px] font-bold uppercase tracking-[0.08em] text-gold-soft">Próxima data disponível</span>
-                      <span className="block text-[15.5px] font-bold leading-tight">{cap(dateBR(nextFree, { weekday: "long", day: "numeric", month: "long" }))}</span>
+                      <span className="block text-[12px] font-bold uppercase tracking-[0.04em] text-gold-soft">Próxima data disponível</span>
+                      <span className="mt-0.5 block text-[19px] font-bold leading-tight">{cap(dateBR(nextFree, { weekday: "long", day: "numeric", month: "long" }))}</span>
                     </span>
-                    <span className="flex shrink-0 items-center gap-0.5 text-[13px] font-bold text-gold-soft">Ver <ChevronRight className="h-4 w-4" /></span>
+                    <span className="flex shrink-0 items-center gap-0.5 rounded-full bg-gold px-3 py-1.5 text-[14px] font-bold text-ink">Ver <ChevronRight className="h-4 w-4" /></span>
                   </motion.button>
 
                   <div className="no-scrollbar -mx-4 overflow-x-auto px-4">
@@ -564,7 +564,7 @@ export default function Reservar() {
                   <div key={t.label} className={cn("px-2 py-4 text-center", i > 0 && "border-l border-border/70")}>
                     <t.icon className="mx-auto h-5 w-5 text-gold-soft" />
                     <p className="mt-1.5 font-display text-[22px] font-semibold leading-none tabular">{t.label === "convidados" ? capacity : t.value}</p>
-                    <p className="mt-1 text-[11.5px] text-muted-foreground">{t.label}</p>
+                    <p className="mt-1 text-[11.5px] text-muted-foreground">{t.label === "convidados" ? "máx. de convidados" : t.label}</p>
                   </div>
                 ))}
               </motion.div>
