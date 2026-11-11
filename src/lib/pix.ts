@@ -22,6 +22,7 @@ export function pixPayload({ key, name, city, amount, txid }: { key: string; nam
   const account = field("00", "br.gov.bcb.pix") + field("01", key.trim());
   let p =
     field("00", "01") +
+    field("01", "11") + // QR estático (reutilizável): alguns bancos exigem este campo
     field("26", account) +
     field("52", "0000") +
     field("53", "986") +

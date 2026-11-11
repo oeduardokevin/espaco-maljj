@@ -39,13 +39,13 @@ export function PixPanel({
   const [checking, setChecking] = useState(false);
 
   const payload = useMemo(
-    () => (amount > 0 ? pixPayload({ key: pix.key, name: pix.holder, city: "Ribeirao das Neves", amount, txid: `MALJJ${number}${txSuffix}` }) : null),
+    () => (amount > 0 ? pixPayload({ key: pix.key, name: pix.holder, city: "Ribeirao Neves", amount, txid: `MALJJ${number}${txSuffix}` }) : null),
     [amount, pix.key, pix.holder, number, txSuffix],
   );
   useEffect(() => {
     if (!payload) { setQr(null); return; }
     let alive = true;
-    QRCode.toDataURL(payload, { margin: 1, width: 400, color: { dark: "#141210", light: "#FFFFFF" } })
+    QRCode.toDataURL(payload, { margin: 2, width: 480, errorCorrectionLevel: "M", color: { dark: "#141210", light: "#FFFFFF" } })
       .then((u) => alive && setQr(u))
       .catch(() => alive && setQr(null));
     return () => { alive = false; };
@@ -88,8 +88,8 @@ export function PixPanel({
         <p className="text-[12.5px] text-muted-foreground">para {pix.holder} · {pix.bank}</p>
       </div>
       <div className="flex justify-center">
-        <motion.div initial={{ scale: 0.92, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ ...springSoft, delay: 0.08 }} className="rounded-[22px] bg-white p-3 shadow-[0_16px_40px_-22px_rgb(0_0_0/0.45)]">
-          {qr ? <img src={qr} alt="QR Code do Pix" className="h-[200px] w-[200px]" /> : <div className="skeleton h-[200px] w-[200px]" />}
+        <motion.div initial={{ scale: 0.92, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ ...springSoft, delay: 0.08 }} className="rounded-[22px] bg-white p-4 shadow-[0_16px_40px_-22px_rgb(0_0_0/0.45)]">
+          {qr ? <img src={qr} alt="QR Code do Pix" className="h-[232px] w-[232px]" /> : <div className="skeleton h-[232px] w-[232px]" />}
         </motion.div>
       </div>
       <Button onClick={() => payload && copy(payload, "Código Pix")} size="lg" className="w-full"><Copy /> Copiar código Pix copia e cola</Button>
