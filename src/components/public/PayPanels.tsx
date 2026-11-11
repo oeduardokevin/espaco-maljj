@@ -102,10 +102,10 @@ export function PixPanel({
       </div>
       <div className="hairline" />
       <div>
-        <p className="mb-2.5 text-center text-[13px] text-muted-foreground">Depois de pagar, envie o comprovante para confirmarmos.</p>
-        <label className={cn("flex cursor-pointer items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-gold/50 px-4 py-5 text-[15px] font-semibold text-gold-soft duration-200 hover:bg-gold/[0.06]", uploading && "pointer-events-none opacity-60")}>
-          {uploading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Upload className="h-5 w-5" />}
-          {checking ? "Conferindo o comprovante…" : uploading ? "Enviando…" : "Já paguei · enviar comprovante"}
+        <p className="mb-3 text-center text-[14px] font-semibold text-foreground">Último passo: depois de pagar, anexe o comprovante para concluir a sua reserva.</p>
+        <label className={cn("flex min-h-[76px] cursor-pointer items-center justify-center gap-3 text-center leading-tight rounded-2xl glass-gold px-4 py-5 text-[17px] font-extrabold shadow-[0_14px_34px_-12px_hsl(var(--gold)/0.7)] ring-2 ring-gold/40 ring-offset-2 ring-offset-background duration-200 hover:brightness-110 active:scale-[0.98]", uploading && "pointer-events-none opacity-60")}>
+          {uploading ? <Loader2 className="h-6 w-6 animate-spin" /> : <Upload className="h-6 w-6" />}
+          <span>{checking ? "Conferindo o comprovante…" : uploading ? "Enviando…" : "Já paguei · enviar comprovante"}</span>
           <input type="file" accept="image/*,application/pdf" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) upload(f); e.target.value = ""; }} />
         </label>
       </div>
