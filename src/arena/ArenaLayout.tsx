@@ -29,7 +29,7 @@ const GROUPS: { label: string; items: Item[] }[] = [
     ],
   },
   { label: "Escolinha", items: [{ to: "/arena/escolinha", label: "Turmas e alunos", short: "Escolinha", icon: GraduationCap, hint: "Turmas, alunos e mensalidades" }] },
-  { label: "Gestão", items: [{ to: "/arena/financeiro", label: "Financeiro", icon: Wallet, soon: true, hint: "Entradas e a receber" }] },
+  { label: "Gestão", items: [{ to: "/arena/financeiro", label: "Financeiro", icon: Wallet, hint: "Entradas e a receber" }] },
 ];
 const SETTINGS: Item = { to: "/arena/configuracoes", label: "Configurações", icon: Settings2, hint: "Horário, preços e quadra" };
 const ALL: Item[] = [...GROUPS.flatMap((g) => g.items), SETTINGS];

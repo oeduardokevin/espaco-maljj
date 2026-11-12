@@ -23,7 +23,7 @@ const AdminLayout = lazy(loadSystem.espaco);
 const ArenaLayout = lazy(loadSystem.arena);
 const ArenaHome = lazy(() => import("@/arena/pages/ArenaHome"));
 const ArenaSettings = lazy(() => import("@/arena/pages/ArenaSettings"));
-const ArenaSoon = lazy(() => import("@/arena/pages/ArenaSoon"));
+const ArenaFinance = lazy(() => import("@/arena/pages/ArenaFinance"));
 const ArenaAgenda = lazy(() => import("@/arena/pages/ArenaAgenda"));
 const ArenaClients = lazy(() => import("@/arena/pages/ArenaClients"));
 const ArenaSchool = lazy(() => import("@/arena/pages/ArenaSchool"));
@@ -190,7 +190,7 @@ export default function App() {
                       <Route path="agenda" element={<ArenaAgenda />} />
                       <Route path="clientes" element={<ArenaClients />} />
                       <Route path="escolinha" element={<ArenaSchool />} />
-                      <Route path="financeiro" element={<ArenaSoon area="financeiro" />} />
+                      <Route path="financeiro" element={<ArenaFinance />} />
                       <Route path="configuracoes" element={<ArenaSettings />} />
                       <Route path="*" element={<Navigate to="/arena" replace />} />
                     </Route>

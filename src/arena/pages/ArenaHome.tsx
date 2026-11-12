@@ -29,37 +29,48 @@ function DayStrip({ ranges, now, bookings = [] }: { ranges: [string, string][]; 
   const nowPct = ((nowMin - start) / span) * 100;
   return (
     <div>
-      <div className="relative h-14 overflow-hidden rounded-2xl bg-white/[0.04] ring-1 ring-inset ring-white/[0.08]">
-        {/* quadra: faixas abertas em areia */}
-        {ranges.map(([a, b]) => (
-          <div
-            key={a}
-            className="absolute inset-y-1.5 rounded-xl bg-[linear-gradient(180deg,rgb(243_237_226/0.16),rgb(243_237_226/0.08))] ring-1 ring-inset ring-[rgb(243_237_226/0.18)]"
-            style={{ left: `${((toMin(a) - start) / span) * 100}%`, width: `${((toMin(b) - toMin(a)) / span) * 100}%` }}
-          />
-        ))}
-        {hours.map((m) => (
-          <span key={m} className="absolute inset-y-3 w-px bg-white/[0.10]" style={{ left: `${((m - start) / span) * 100}%` }} />
-        ))}
-        {bookings.map((b) => {
-          const s = toMin(hhmm(b.start_time)), e = toMin(hhmm(b.end_time));
-          return (
-            <Link
-              key={b.id}
-              to={b.id.startsWith("aula:") ? `/arena/escolinha?turma=${b.id.slice(5)}` : `/arena/agenda?reserva=${b.id}`}
-              title={`${bookingName(b)} · ${hLabel(hhmm(b.start_time))}–${hLabel(hhmm(b.end_time))}`}
-              className={cn("absolute inset-y-1.5 z-[5] flex items-center overflow-hidden rounded-xl px-2 text-[12px] font-bold text-ink", b.kind === "mensalista" ? "bg-[hsl(var(--court-orange))]" : b.kind === "evento" ? "bg-plum text-white" : b.kind === "aula" ? "bg-success text-white" : "bg-gold")}
-              style={{ left: `calc(${((s - start) / span) * 100}% + 2px)`, width: `calc(${((e - s) / span) * 100}% - 4px)` }}
-            >
-              <span className="truncate">{bookingName(b)}</span>
-            </Link>
-          );
-        })}
-        {nowPct >= 0 && nowPct <= 100 && (
-          <span className="absolute inset-y-0 z-10 w-[3px] -translate-x-1/2 rounded-full bg-gold shadow-[0_0_14px_2px_hsl(var(--gold)/0.6)]" style={{ left: `${nowPct}%` }} />
-        )}
+      {/* Trilho em pílula de vidro: tudo dentro dele também é pílula */}
+      <div className="relative h-14 rounded-full bg-white/[0.03] p-1.5 shadow-[inset_0_1px_0_rgb(255_255_255/0.06),inset_0_-8px_18px_-12px_rgb(0_0_0/0.6)] ring-1 ring-inset ring-white/[0.09]">
+        <div className="relative h-full">
+          {/* horário aberto: vidro claro */}
+          {ranges.map(([a, b]) => (
+            <div
+              key={a}
+              className="absolute inset-y-0 rounded-full bg-[linear-gradient(180deg,rgb(243_237_226/0.10),rgb(243_237_226/0.04))] ring-1 ring-inset ring-[rgb(243_237_226/0.12)]"
+              style={{ left: `${((toMin(a) - start) / span) * 100}%`, width: `${((toMin(b) - toMin(a)) / span) * 100}%` }}
+            />
+          ))}
+          {/* marcas das horas: pontinhos discretos */}
+          {hours.slice(1, -1).map((m) => (
+            <span key={m} className="absolute top-1/2 h-1 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/20" style={{ left: `${((m - start) / span) * 100}%` }} />
+          ))}
+          {bookings.map((b) => {
+            const s = toMin(hhmm(b.start_time)), e = toMin(hhmm(b.end_time));
+            const tone = b.kind === "mensalista" ? "var(--court-orange)" : b.kind === "evento" ? "var(--plum)" : b.kind === "aula" ? "var(--success)" : "var(--gold)";
+            return (
+              <Link
+                key={b.id}
+                to={b.id.startsWith("aula:") ? `/arena/escolinha?turma=${b.id.slice(5)}` : `/arena/agenda?reserva=${b.id}`}
+                title={`${bookingName(b)} · ${hLabel(hhmm(b.start_time))}–${hLabel(hhmm(b.end_time))}`}
+                className="absolute inset-y-0 z-[5] flex items-center gap-1.5 overflow-hidden rounded-full px-3 text-[12.5px] font-semibold text-espresso-fg backdrop-blur-md transition-transform duration-200 hover:-translate-y-px"
+                style={{
+                  left: `calc(${((s - start) / span) * 100}% + 2px)`,
+                  width: `calc(${((e - s) / span) * 100}% - 4px)`,
+                  background: `linear-gradient(180deg, hsl(${tone} / 0.34), hsl(${tone} / 0.18))`,
+                  boxShadow: `inset 0 0 0 1px hsl(${tone} / 0.55), inset 0 1px 0 rgb(255 255 255 / 0.18), 0 6px 18px -10px hsl(${tone} / 0.9)`,
+                }}
+              >
+                <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: `hsl(${tone})` }} />
+                <span className="truncate">{bookingName(b)}</span>
+              </Link>
+            );
+          })}
+          {nowPct >= 0 && nowPct <= 100 && (
+            <span className="absolute -inset-y-1 z-10 w-[3px] -translate-x-1/2 rounded-full bg-gold shadow-[0_0_14px_2px_hsl(var(--gold)/0.6)]" style={{ left: `${nowPct}%` }} />
+          )}
+        </div>
       </div>
-      <div className="relative mt-2 h-4 text-[11.5px] font-semibold tabular text-espresso-muted">
+      <div className="relative mx-1.5 mt-2 h-4 text-[11.5px] font-semibold tabular text-espresso-muted">
         {hours.map((m, i) => (
           <span key={m} className={cn("absolute -translate-x-1/2", i === 0 && "translate-x-0", i === hours.length - 1 && "-translate-x-full")} style={{ left: `${((m - start) / span) * 100}%` }}>
             {hLabel(`${String(Math.floor(m / 60)).padStart(2, "0")}:00`)}
@@ -74,7 +85,7 @@ const ROADMAP = [
   { etapa: 1, title: "Base do sistema", text: "Troca entre Espaço e Arena, visual próprio, horários e preços", done: true, icon: Settings2 },
   { etapa: 2, title: "Agenda por hora", text: "Avulsos, eventos e mensalistas com valor combinado", done: true, icon: CalendarClock },
   { etapa: 3, title: "Escolinha", text: "Turmas, alunos, mensalidades e frequência", done: true, icon: GraduationCap },
-  { etapa: 4, title: "Cobranças", text: "Pix, a receber e lembrete no WhatsApp", icon: Wallet },
+  { etapa: 4, title: "Cobranças", text: "Entradas, a receber, despesas e lembrete no WhatsApp", done: true, icon: Wallet },
   { etapa: 5, title: "Site de reserva", text: "O cliente escolhe o horário e paga na hora", icon: Globe },
 ];
 
