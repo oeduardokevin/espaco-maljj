@@ -5,8 +5,8 @@ import { Loader2, MessageCircle, Repeat, Search, UserPlus, Users } from "lucide-
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/EmptyState";
-import { brl, formatPhone, waLink } from "@/lib/format";
-import { maskPhone, onlyDigits } from "@/lib/masks";
+import { brl, formatCpf, formatPhone, waLink } from "@/lib/format";
+import { cpfValid, maskCpf, maskPhone, onlyDigits } from "@/lib/masks";
 import { cn } from "@/lib/utils";
 import { WEEKDAYS, hLabel } from "../data";
 import {
@@ -21,12 +21,14 @@ function ClientForm({ client, open, onOpenChange, onSaved }: { client: ArenaClie
   const save = useSaveClient();
   const [f, setF] = useState({ name: "", phone: "", email: "", cpf: "", notes: "" });
   useEffect(() => {
-    if (open) setF({ name: client?.name ?? "", phone: client?.phone ? maskPhone(client.phone) : "", email: client?.email ?? "", cpf: client?.cpf ?? "", notes: client?.notes ?? "" });
+    if (open) setF({ name: client?.name ?? "", phone: client?.phone ? maskPhone(client.phone) : "", email: client?.email ?? "", cpf: client?.cpf ? maskCpf(client.cpf) : "", notes: client?.notes ?? "" });
   }, [open, client]);
   async function submit() {
     if (f.name.trim().length < 2) return toast.error("Informe o nome.");
     const phone = onlyDigits(f.phone);
     if (phone && phone.length < 10) return toast.error("Celular incompleto.");
+    const cpf = onlyDigits(f.cpf);
+    if (cpf && !cpfValid(cpf)) return toast.error("CPF inválido. Confira os números.");
     try {
       const c = await save.mutateAsync({ id: client?.id, name: f.name, phone: phone || null, email: f.email.trim() || null, cpf: onlyDigits(f.cpf) || null, notes: f.notes.trim() || null });
       toast.success(client ? "Cliente atualizado." : "Cliente cadastrado.");
@@ -36,7 +38,7 @@ function ClientForm({ client, open, onOpenChange, onSaved }: { client: ArenaClie
   const input = (k: keyof typeof f, label: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
     <label className="block">
       <span className="mb-1.5 block text-[13.5px] font-semibold">{label}</span>
-      <input className="field" value={f[k]} onChange={(e) => setF({ ...f, [k]: k === "phone" ? maskPhone(e.target.value) : e.target.value })} {...props} />
+      <input className="field" value={f[k]} onChange={(e) => setF({ ...f, [k]: k === "phone" ? maskPhone(e.target.value) : k === "cpf" ? maskCpf(e.target.value) : e.target.value })} {...props} />
     </label>
   );
   return (
@@ -48,7 +50,7 @@ function ClientForm({ client, open, onOpenChange, onSaved }: { client: ArenaClie
           {input("name", "Nome", { autoFocus: true })}
           {input("phone", "Celular (WhatsApp)", { inputMode: "tel", placeholder: "(31) 99999-9999" })}
           <div className="grid grid-cols-2 gap-3">
-            {input("cpf", "CPF", { inputMode: "numeric" })}
+            {input("cpf", "CPF", { inputMode: "numeric", placeholder: "000.000.000-00", className: "field tabular" })}
             {input("email", "E-mail", { type: "email" })}
           </div>
           {input("notes", "Observação")}
@@ -88,7 +90,7 @@ function ClientDetail({ client, onClose, onEdit }: { client: ArenaClient | null;
                   <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-gold/20 text-[20px] font-bold text-gold-bright">{client.name.slice(0, 1).toUpperCase()}</span>
                   <div className="min-w-0">
                     <DialogTitle className="truncate text-[22px] font-bold text-espresso-fg">{client.name}</DialogTitle>
-                    <DialogDescription className="text-[14px] text-espresso-muted">{client.phone ? formatPhone(client.phone) : "Sem telefone"}</DialogDescription>
+                    <DialogDescription className="text-[14px] text-espresso-muted">{[client.phone ? formatPhone(client.phone) : "Sem telefone", client.cpf ? `CPF ${formatCpf(client.cpf)}` : null].filter(Boolean).join(" · ")}</DialogDescription>
                   </div>
                 </div>
                 <div className="mt-4 flex flex-wrap gap-2">

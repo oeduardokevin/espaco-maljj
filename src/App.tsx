@@ -26,6 +26,7 @@ const ArenaSettings = lazy(() => import("@/arena/pages/ArenaSettings"));
 const ArenaSoon = lazy(() => import("@/arena/pages/ArenaSoon"));
 const ArenaAgenda = lazy(() => import("@/arena/pages/ArenaAgenda"));
 const ArenaClients = lazy(() => import("@/arena/pages/ArenaClients"));
+const ArenaSchool = lazy(() => import("@/arena/pages/ArenaSchool"));
 const PublicHome = lazy(() => import("@/pages/PublicHome"));
 const PrivacyPage = lazy(() => import("@/pages/public/Legal").then((m) => ({ default: m.PrivacyPage })));
 const TermsPage = lazy(() => import("@/pages/public/Legal").then((m) => ({ default: m.TermsPage })));
@@ -188,7 +189,7 @@ export default function App() {
                       <Route index element={<ArenaHome />} />
                       <Route path="agenda" element={<ArenaAgenda />} />
                       <Route path="clientes" element={<ArenaClients />} />
-                      <Route path="escolinha" element={<ArenaSoon area="escolinha" />} />
+                      <Route path="escolinha" element={<ArenaSchool />} />
                       <Route path="financeiro" element={<ArenaSoon area="financeiro" />} />
                       <Route path="configuracoes" element={<ArenaSettings />} />
                       <Route path="*" element={<Navigate to="/arena" replace />} />

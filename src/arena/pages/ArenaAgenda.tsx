@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { CalendarPlus, ChevronLeft, ChevronRight, Plus, Repeat } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/kit";
@@ -12,6 +12,17 @@ import {
 } from "../agendaData";
 import { BookingForm, type BookingDraft } from "../components/BookingForm";
 import { BookingSheet } from "../components/BookingSheet";
+import { useClasses, type ArenaClass } from "../escolinhaData";
+
+/** Aulas da escolinha viram blocos na agenda (não são reservas: vêm das turmas). */
+function classBlocks(classes: ArenaClass[], iso: string): Booking[] {
+  const dow = dowOf(iso);
+  return classes.filter((c) => c.weekday === dow).map((c) => ({
+    id: `aula:${c.id}`, court_id: c.court_id, client_id: null, series_id: null, date: iso, start_time: c.start_time, end_time: c.end_time,
+    kind: "aula", title: c.name, price: 0, payment_status: "isento", paid_amount: 0, payment_method: null, status: "ativa",
+    notes: c.teacher?.name ?? null, client: null,
+  }));
+}
 
 type View = "dia" | "semana";
 
@@ -46,13 +57,15 @@ function Block({ b, top, height, compact, onOpen }: { b: Booking; top: number; h
       <span className="absolute inset-0 -z-20 bg-surface" aria-hidden />
       <span className={cn("absolute inset-0 -z-10", k.fill)} aria-hidden />
       {/* triângulo no canto = situação do pagamento (como na agenda que a equipe já usa) */}
-      <span className={cn("absolute right-0 top-0 h-0 w-0 border-l-[18px] border-t-[18px] border-l-transparent", PAY_STYLE[b.payment_status].corner)} aria-hidden />
+      {b.kind !== "aula" && <span className={cn("absolute right-0 top-0 h-0 w-0 border-l-[18px] border-t-[18px] border-l-transparent", PAY_STYLE[b.payment_status].corner)} aria-hidden />}
       <p className={cn("truncate pr-4 font-bold leading-tight", compact ? "text-[12.5px]" : "text-[15px]")}>{bookingName(b)}</p>
       {height >= (compact ? 44 : 50) && (
         <p className={cn("mt-0.5 flex items-center gap-1 truncate text-muted-foreground", compact ? "text-[11.5px]" : "text-[13px]")}>
           {b.kind === "mensalista" && <Repeat className="h-3 w-3 shrink-0" />}
           {hLabel(hhmm(b.start_time))}–{hLabel(hhmm(b.end_time))}
-          {!compact && <> · {KIND_LABEL[b.kind]} · <span className={cn(b.payment_status === "pendente" && "font-semibold text-destructive")}>{PAY_LABEL[b.payment_status]}</span></>}
+          {!compact && (b.kind === "aula"
+            ? <> · Aula{b.notes ? ` · ${b.notes}` : ""}</>
+            : <> · {KIND_LABEL[b.kind]} · <span className={cn(b.payment_status === "pendente" && "font-semibold text-destructive")}>{PAY_LABEL[b.payment_status]}</span></>)}
         </p>
       )}
     </button>
@@ -145,12 +158,16 @@ export default function ArenaAgenda() {
 
   const from = weekStart(day);
   const days = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(from, i)), [from]);
-  const { data: bookings = [], isLoading } = useBookings(from, days[6]);
+  const { data: realBookings = [], isLoading } = useBookings(from, days[6]);
+  const { data: classes = [] } = useClasses();
+  const navigate = useNavigate();
+  const bookings = useMemo(() => [...realBookings, ...days.flatMap((d) => classBlocks(classes, d))], [realBookings, classes, days]);
   const byDay = useMemo(() => {
     const m: Record<string, Booking[]> = {};
     for (const b of bookings) (m[b.date] ||= []).push(b);
     return m;
   }, [bookings]);
+  const openBooking = (id: string) => (id.startsWith("aula:") ? navigate(`/arena/escolinha?turma=${id.slice(5)}`) : setOpenId(id));
 
   const dayBookings = byDay[day] ?? [];
   const shownDays = view === "semana" ? days : [day];
@@ -158,7 +175,7 @@ export default function ArenaAgenda() {
   const step = view === "semana" ? 7 : 1;
 
   const summary = useMemo(() => {
-    const list = view === "semana" ? bookings : dayBookings;
+    const list = (view === "semana" ? bookings : dayBookings).filter((b) => b.kind !== "aula");
     const hours = list.reduce((s, b) => s + (toMin(hhmm(b.end_time)) - toMin(hhmm(b.start_time))) / 60, 0);
     const total = list.reduce((s, b) => s + (b.payment_status === "isento" ? 0 : b.price), 0);
     const due = list.reduce((s, b) => s + dueOf(b), 0);
@@ -243,7 +260,7 @@ export default function ArenaAgenda() {
                 hours={settings?.hours}
                 compact={view === "semana"}
                 onNew={setDraft}
-                onOpen={setOpenId}
+                onOpen={openBooking}
               />
             </div>
           ))}
@@ -257,8 +274,8 @@ export default function ArenaAgenda() {
       <button
         type="button"
         onClick={() => setDraft({ date: day })}
-        className="fixed right-4 z-30 grid h-14 w-14 place-items-center rounded-full bg-gold text-ink shadow-lift active:scale-95 lg:hidden"
-        style={{ bottom: "calc(var(--safe-bottom) + 92px)" }}
+        className="glass-gold fixed right-4 z-40 grid h-14 w-14 place-items-center rounded-full active:scale-95 lg:hidden"
+        style={{ bottom: "calc(var(--safe-bottom) + 86px)" }}
         aria-label="Nova reserva"
       >
         <Plus className="h-6 w-6" strokeWidth={2.4} />

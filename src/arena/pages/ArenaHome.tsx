@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { ArrowUpRight, CalendarClock, Check, CircleDollarSign, Clock3, GraduationCap, MapPin, Settings2, Wallet, Globe, Users } from "lucide-react";
 import { useAuth, firstName } from "@/hooks/useAuth";
 import { bookingName, hhmm, isoDay, useBookings, type Booking } from "../agendaData";
+import { useClasses } from "../escolinhaData";
 import { brl } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import {
@@ -45,7 +46,7 @@ function DayStrip({ ranges, now, bookings = [] }: { ranges: [string, string][]; 
           return (
             <Link
               key={b.id}
-              to={`/arena/agenda?reserva=${b.id}`}
+              to={b.id.startsWith("aula:") ? `/arena/escolinha?turma=${b.id.slice(5)}` : `/arena/agenda?reserva=${b.id}`}
               title={`${bookingName(b)} · ${hLabel(hhmm(b.start_time))}–${hLabel(hhmm(b.end_time))}`}
               className={cn("absolute inset-y-1.5 z-[5] flex items-center overflow-hidden rounded-xl px-2 text-[12px] font-bold text-ink", b.kind === "mensalista" ? "bg-[hsl(var(--court-orange))]" : b.kind === "evento" ? "bg-plum text-white" : b.kind === "aula" ? "bg-success text-white" : "bg-gold")}
               style={{ left: `calc(${((s - start) / span) * 100}% + 2px)`, width: `calc(${((e - s) / span) * 100}% - 4px)` }}
@@ -72,7 +73,7 @@ function DayStrip({ ranges, now, bookings = [] }: { ranges: [string, string][]; 
 const ROADMAP = [
   { etapa: 1, title: "Base do sistema", text: "Troca entre Espaço e Arena, visual próprio, horários e preços", done: true, icon: Settings2 },
   { etapa: 2, title: "Agenda por hora", text: "Avulsos, eventos e mensalistas com valor combinado", done: true, icon: CalendarClock },
-  { etapa: 3, title: "Escolinha", text: "Turmas, alunos, mensalidades e frequência", icon: GraduationCap },
+  { etapa: 3, title: "Escolinha", text: "Turmas, alunos, mensalidades e frequência", done: true, icon: GraduationCap },
   { etapa: 4, title: "Cobranças", text: "Pix, a receber e lembrete no WhatsApp", icon: Wallet },
   { etapa: 5, title: "Site de reserva", text: "O cliente escolhe o horário e paga na hora", icon: Globe },
 ];
@@ -89,7 +90,15 @@ export default function ArenaHome() {
   const status = s ? openStatus(s.hours, now) : null;
   const court = courts?.[0];
   const todayIso = isoDay(now);
-  const { data: todayBookings = [] } = useBookings(todayIso, todayIso);
+  const { data: realToday = [] } = useBookings(todayIso, todayIso);
+  const { data: classes = [] } = useClasses();
+  const todayBookings = useMemo<Booking[]>(() => [
+    ...realToday,
+    ...classes.filter((c) => c.weekday === now.getDay()).map((c) => ({
+      id: `aula:${c.id}`, court_id: c.court_id, client_id: null, series_id: null, date: todayIso, start_time: c.start_time, end_time: c.end_time,
+      kind: "aula" as const, title: c.name, price: 0, payment_status: "isento" as const, paid_amount: 0, payment_method: null, status: "ativa" as const, notes: null, client: null,
+    })),
+  ].sort((a, b) => a.start_time.localeCompare(b.start_time)), [realToday, classes, todayIso, now]);
   const dateLabel = now.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
 
   return (
