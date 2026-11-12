@@ -24,6 +24,8 @@ const ArenaLayout = lazy(loadSystem.arena);
 const ArenaHome = lazy(() => import("@/arena/pages/ArenaHome"));
 const ArenaSettings = lazy(() => import("@/arena/pages/ArenaSettings"));
 const ArenaSoon = lazy(() => import("@/arena/pages/ArenaSoon"));
+const ArenaAgenda = lazy(() => import("@/arena/pages/ArenaAgenda"));
+const ArenaClients = lazy(() => import("@/arena/pages/ArenaClients"));
 const PublicHome = lazy(() => import("@/pages/PublicHome"));
 const PrivacyPage = lazy(() => import("@/pages/public/Legal").then((m) => ({ default: m.PrivacyPage })));
 const TermsPage = lazy(() => import("@/pages/public/Legal").then((m) => ({ default: m.TermsPage })));
@@ -184,8 +186,8 @@ export default function App() {
                       element={<RequireStaff><RequireSystem id="arena"><ArenaLayout /></RequireSystem></RequireStaff>}
                     >
                       <Route index element={<ArenaHome />} />
-                      <Route path="agenda" element={<ArenaSoon area="agenda" />} />
-                      <Route path="clientes" element={<ArenaSoon area="clientes" />} />
+                      <Route path="agenda" element={<ArenaAgenda />} />
+                      <Route path="clientes" element={<ArenaClients />} />
                       <Route path="escolinha" element={<ArenaSoon area="escolinha" />} />
                       <Route path="financeiro" element={<ArenaSoon area="financeiro" />} />
                       <Route path="configuracoes" element={<ArenaSettings />} />

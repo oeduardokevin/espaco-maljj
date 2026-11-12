@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowUpRight, CalendarClock, Check, CircleDollarSign, Clock3, GraduationCap, MapPin, Settings2, Wallet, Globe, Users } from "lucide-react";
 import { useAuth, firstName } from "@/hooks/useAuth";
+import { bookingName, hhmm, isoDay, useBookings, type Booking } from "../agendaData";
 import { brl } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import {
@@ -14,12 +15,12 @@ function greeting(d: Date) {
 }
 
 /** Faixa do dia: do primeiro ao último horário, com a hora atual marcada. */
-function DayStrip({ ranges, now }: { ranges: [string, string][]; now: Date }) {
+function DayStrip({ ranges, now, bookings = [] }: { ranges: [string, string][]; now: Date; bookings?: Booking[] }) {
   if (!ranges.length) {
     return <p className="rounded-2xl border border-dashed border-white/15 px-4 py-6 text-center text-[14px] text-espresso-muted">Hoje a quadra não abre.</p>;
   }
-  const start = Math.min(...ranges.map(([a]) => toMin(a)));
-  const end = Math.max(...ranges.map(([, b]) => toMin(b)));
+  const start = Math.min(...ranges.map(([a]) => toMin(a)), ...bookings.map((b) => toMin(hhmm(b.start_time))));
+  const end = Math.max(...ranges.map(([, b]) => toMin(b)), ...bookings.map((b) => toMin(hhmm(b.end_time))));
   const span = end - start;
   const hours: number[] = [];
   for (let m = Math.ceil(start / 60) * 60; m <= end; m += 60) hours.push(m);
@@ -39,6 +40,20 @@ function DayStrip({ ranges, now }: { ranges: [string, string][]; now: Date }) {
         {hours.map((m) => (
           <span key={m} className="absolute inset-y-3 w-px bg-white/[0.10]" style={{ left: `${((m - start) / span) * 100}%` }} />
         ))}
+        {bookings.map((b) => {
+          const s = toMin(hhmm(b.start_time)), e = toMin(hhmm(b.end_time));
+          return (
+            <Link
+              key={b.id}
+              to={`/arena/agenda?reserva=${b.id}`}
+              title={`${bookingName(b)} · ${hLabel(hhmm(b.start_time))}–${hLabel(hhmm(b.end_time))}`}
+              className={cn("absolute inset-y-1.5 z-[5] flex items-center overflow-hidden rounded-xl px-2 text-[12px] font-bold text-ink", b.kind === "mensalista" ? "bg-[hsl(var(--court-orange))]" : b.kind === "evento" ? "bg-plum text-white" : b.kind === "aula" ? "bg-success text-white" : "bg-gold")}
+              style={{ left: `calc(${((s - start) / span) * 100}% + 2px)`, width: `calc(${((e - s) / span) * 100}% - 4px)` }}
+            >
+              <span className="truncate">{bookingName(b)}</span>
+            </Link>
+          );
+        })}
         {nowPct >= 0 && nowPct <= 100 && (
           <span className="absolute inset-y-0 z-10 w-[3px] -translate-x-1/2 rounded-full bg-gold shadow-[0_0_14px_2px_hsl(var(--gold)/0.6)]" style={{ left: `${nowPct}%` }} />
         )}
@@ -56,7 +71,7 @@ function DayStrip({ ranges, now }: { ranges: [string, string][]; now: Date }) {
 
 const ROADMAP = [
   { etapa: 1, title: "Base do sistema", text: "Troca entre Espaço e Arena, visual próprio, horários e preços", done: true, icon: Settings2 },
-  { etapa: 2, title: "Agenda por hora", text: "Avulsos, eventos e mensalistas com valor combinado", icon: CalendarClock },
+  { etapa: 2, title: "Agenda por hora", text: "Avulsos, eventos e mensalistas com valor combinado", done: true, icon: CalendarClock },
   { etapa: 3, title: "Escolinha", text: "Turmas, alunos, mensalidades e frequência", icon: GraduationCap },
   { etapa: 4, title: "Cobranças", text: "Pix, a receber e lembrete no WhatsApp", icon: Wallet },
   { etapa: 5, title: "Site de reserva", text: "O cliente escolhe o horário e paga na hora", icon: Globe },
@@ -73,6 +88,8 @@ export default function ArenaHome() {
   const todayRanges = useMemo(() => rangesOf(s?.hours, today), [s, today]);
   const status = s ? openStatus(s.hours, now) : null;
   const court = courts?.[0];
+  const todayIso = isoDay(now);
+  const { data: todayBookings = [] } = useBookings(todayIso, todayIso);
   const dateLabel = now.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
 
   return (
@@ -112,8 +129,15 @@ export default function ArenaHome() {
               <p className="text-[13px] font-bold uppercase tracking-[0.14em] text-espresso-muted">Hoje na quadra</p>
               <p className="text-[13px] text-espresso-muted">{isLoading ? "…" : hoursText(todayRanges)}</p>
             </div>
-            {isLoading ? <div className="h-14 animate-pulse rounded-2xl bg-white/[0.05]" /> : <DayStrip ranges={todayRanges} now={now} />}
-            <p className="mt-3 text-[12.5px] text-espresso-muted/80">As reservas aparecem nesta faixa quando a agenda entrar (etapa 2).</p>
+            {isLoading ? <div className="h-14 animate-pulse rounded-2xl bg-white/[0.05]" /> : <DayStrip ranges={todayRanges} now={now} bookings={todayBookings} />}
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+              <p className="text-[13.5px] text-espresso-muted">
+                {todayBookings.length === 0 ? "Nenhuma reserva hoje." : `${todayBookings.length} ${todayBookings.length === 1 ? "reserva" : "reservas"} hoje`}
+              </p>
+              <Link to="/arena/agenda" className="inline-flex h-10 items-center gap-1.5 rounded-full bg-gold px-4 text-[14px] font-bold text-ink transition-transform active:scale-95">
+                Abrir agenda <ArrowUpRight className="h-4 w-4" />
+              </Link>
+            </div>
           </div>
         </div>
       </section>

@@ -24,8 +24,8 @@ const GROUPS: { label: string; items: Item[] }[] = [
     label: "Quadra",
     items: [
       { to: "/arena", label: "Início", icon: Home, end: true },
-      { to: "/arena/agenda", label: "Agenda", icon: CalendarClock, etapa: 2 },
-      { to: "/arena/clientes", label: "Clientes", icon: Users, etapa: 2 },
+      { to: "/arena/agenda", label: "Agenda", icon: CalendarClock },
+      { to: "/arena/clientes", label: "Clientes", icon: Users },
     ],
   },
   { label: "Escolinha", items: [{ to: "/arena/escolinha", label: "Turmas e alunos", icon: GraduationCap, etapa: 3 }] },
