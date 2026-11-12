@@ -17,7 +17,7 @@ export function useSystemFrame(id: SystemId) {
     root.dataset.system = id;
     const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
     const prevColor = meta?.content;
-    if (meta && id === "arena") meta.content = root.classList.contains("dark") ? "#0b111c" : "#f3ede2";
+    if (meta && id === "arena") meta.content = root.classList.contains("dark") ? "#15110d" : "#f3ede2";
     return () => {
       if (id === "arena") root.classList.remove("arena");
       if (meta && prevColor) meta.content = prevColor;
