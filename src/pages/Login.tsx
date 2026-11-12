@@ -34,7 +34,7 @@ export default function Login() {
     setLoading(false);
     if (err) return setError(authErrorMessage(err));
     try { localStorage.setItem(EMAIL_KEY, clean); } catch { /* ok */ }
-    navigate("/admin", { replace: true });
+    navigate("/app", { replace: true });
   }
 
   return (

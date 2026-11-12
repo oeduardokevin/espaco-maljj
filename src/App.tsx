@@ -13,11 +13,17 @@ import { isStandalonePWA } from "@/lib/pwa";
 import { pageName, track } from "@/lib/track";
 import { hostKind, wrongHostTarget } from "@/lib/hosts";
 import { DEMO_BASE, isDemo } from "@/demo/mode";
+import { entryPath, loadSystem, type SystemId } from "@/lib/systems";
+import { SystemTransition } from "@/components/systems/SystemTransition";
 
 const DemoBar = lazy(() => import("@/demo/DemoBar"));
 const DEMO = isDemo();
 
-const AdminLayout = lazy(() => import("@/components/layout/AdminLayout"));
+const AdminLayout = lazy(loadSystem.espaco);
+const ArenaLayout = lazy(loadSystem.arena);
+const ArenaHome = lazy(() => import("@/arena/pages/ArenaHome"));
+const ArenaSettings = lazy(() => import("@/arena/pages/ArenaSettings"));
+const ArenaSoon = lazy(() => import("@/arena/pages/ArenaSoon"));
 const PublicHome = lazy(() => import("@/pages/PublicHome"));
 const PrivacyPage = lazy(() => import("@/pages/public/Legal").then((m) => ({ default: m.PrivacyPage })));
 const TermsPage = lazy(() => import("@/pages/public/Legal").then((m) => ({ default: m.TermsPage })));
@@ -40,7 +46,7 @@ const SiteMetrics = lazy(() => import("@/pages/admin/SiteMetrics"));
 function PageTracker() {
   const { pathname } = useLocation();
   useEffect(() => {
-    if (hostKind() === "app" || /^\/(admin|entrar|primeiro-acesso|app|bio|prospeccao|prospec%C3%A7%C3%A3o|prospecção)(\/|$)/.test(pathname)) return;
+    if (hostKind() === "app" || /^\/(admin|arena|entrar|primeiro-acesso|app|bio|prospeccao|prospec%C3%A7%C3%A3o|prospecção)(\/|$)/.test(pathname)) return;
     track("pagina", pageName(pathname));
   }, [pathname]);
   return null;
@@ -98,18 +104,30 @@ function RequireStaff({ children, allowPasswordChange = false }: { children: Rea
   return <>{children}</>;
 }
 
+/** Onde a pessoa continua: último sistema e última tela usados neste aparelho. */
+const startPath = (systems?: SystemId[] | null) => (DEMO ? "/admin" : entryPath(systems));
+
+/** Só entra no sistema quem tem acesso a ele (os outros vão para o sistema que usam). */
+function RequireSystem({ id, children }: { id: SystemId; children: React.ReactNode }) {
+  const { profile } = useAuth();
+  if (DEMO) return id === "espaco" ? <>{children}</> : <Navigate to="/admin" replace />;
+  const allowed = profile?.systems?.length ? profile.systems : ["espaco" as SystemId];
+  if (!allowed.includes(id)) return <Navigate to={startPath(allowed)} replace />;
+  return <>{children}</>;
+}
+
 function LoginRoute() {
   const { session, profile, loading } = useAuth();
   if (loading) return <BootScreen />;
-  if (session && profile) return <Navigate to={profile.must_change_password ? "/primeiro-acesso" : "/admin"} replace />;
+  if (session && profile) return <Navigate to={profile.must_change_password ? "/primeiro-acesso" : startPath(profile.systems)} replace />;
   return <Login />;
 }
 
-/** Entrada do app instalado (start_url do manifesto). */
+/** Entrada do app instalado (start_url do manifesto) e depois do login: continua de onde parou. */
 function AppEntry() {
-  const { session, loading } = useAuth();
-  if (loading) return <BootScreen />;
-  return <Navigate to={session ? "/admin" : "/entrar"} replace />;
+  const { session, profile, loading, notStaff } = useAuth();
+  if (loading || (session && !profile && !notStaff)) return <BootScreen />;
+  return <Navigate to={session ? startPath(profile?.systems) : "/entrar"} replace />;
 }
 
 /** Raiz: visitante vê o site; app aberto pelo ícone vai direto para o painel. */
@@ -148,7 +166,7 @@ export default function App() {
                   />
                   <Route
                     path="/admin"
-                    element={<RequireStaff><AdminLayout /></RequireStaff>}
+                    element={<RequireStaff><RequireSystem id="espaco"><AdminLayout /></RequireSystem></RequireStaff>}
                   >
                     <Route index element={<Dashboard />} />
                     <Route path="agenda" element={<Agenda />} />
@@ -160,8 +178,23 @@ export default function App() {
                     <Route path="metricas" element={<SiteMetrics />} />
                     <Route path="*" element={<Navigate to="/admin" replace />} />
                   </Route>
+                  {!DEMO && (
+                    <Route
+                      path="/arena"
+                      element={<RequireStaff><RequireSystem id="arena"><ArenaLayout /></RequireSystem></RequireStaff>}
+                    >
+                      <Route index element={<ArenaHome />} />
+                      <Route path="agenda" element={<ArenaSoon area="agenda" />} />
+                      <Route path="clientes" element={<ArenaSoon area="clientes" />} />
+                      <Route path="escolinha" element={<ArenaSoon area="escolinha" />} />
+                      <Route path="financeiro" element={<ArenaSoon area="financeiro" />} />
+                      <Route path="configuracoes" element={<ArenaSettings />} />
+                      <Route path="*" element={<Navigate to="/arena" replace />} />
+                    </Route>
+                  )}
                   <Route path="*" element={<NotFound />} />
                 </Routes>
+                {!DEMO && <SystemTransition />}
               </Suspense>
               </HostGuard>
               <Toaster />

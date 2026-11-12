@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { sharedRequest } from "@/lib/sharedRequest";
 import { isDemo } from "@/demo/mode";
 import { toast } from "sonner";
+import type { SystemId } from "@/lib/systems";
 
 export type Role = "owner" | "admin";
 
@@ -16,6 +17,8 @@ export interface Profile {
   password_changed_at: string | null;
   /** Quando terminou a apresentação do sistema (nulo = mostra no próximo acesso). */
   tour_done_at: string | null;
+  /** Sistemas que a pessoa usa (Espaço e/ou Arena). */
+  systems: SystemId[];
 }
 
 interface AuthState {
@@ -36,7 +39,7 @@ async function fetchProfile(userId: string): Promise<Profile | null> {
   return sharedRequest(`profile:${userId}`, async () => {
     const { data } = await supabase
       .from("profiles")
-      .select("id, email, full_name, role, must_change_password, password_changed_at, tour_done_at")
+      .select("id, email, full_name, role, must_change_password, password_changed_at, tour_done_at, systems")
       .eq("id", userId)
       .maybeSingle();
     return (data as Profile | null) ?? null;

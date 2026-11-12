@@ -26,7 +26,7 @@ export default function FirstAccess() {
   const done = async () => {
     setStep(2);
     await refreshProfile();
-    window.setTimeout(() => navigate("/admin", { replace: true }), 1600);
+    window.setTimeout(() => navigate("/app", { replace: true }), 1600);
   };
 
   return (

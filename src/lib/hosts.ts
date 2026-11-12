@@ -28,7 +28,7 @@ export const siteOrigin = () => (isDemo() ? demoOrigin() : SITE ?? window.locati
 /** Endereço do painel/app. */
 export const appOrigin = () => (isDemo() ? demoOrigin() : APP ?? window.location.origin);
 
-const PANEL = /^\/(admin|entrar|primeiro-acesso|app)(\/|$)/;
+const PANEL = /^\/(admin|arena|entrar|primeiro-acesso|app)(\/|$)/;
 const PUBLIC = /^\/(reservar|contrato|privacidade|termos|bio)(\/|$)/;
 
 /** Para onde mandar a pessoa quando abriu a página no endereço errado (ou null para ficar). */

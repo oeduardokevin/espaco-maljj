@@ -19,6 +19,8 @@ import { OnboardingHost } from "@/components/onboarding/Onboarding";
 import { markStaffBrowser } from "@/lib/hosts";
 import { onNewReservation, openNewReservation, openSearch, type NewReservationOptions } from "@/lib/uiEvents";
 import { Avatar } from "@/components/kit";
+import { SystemSwitchButton, SystemSwitchCard } from "@/components/systems/SystemSwitch";
+import { useSystemFrame } from "@/components/systems/useSystemFrame";
 
 const SPRING = { type: "spring", stiffness: 420, damping: 38, mass: 0.9 } as const;
 // Abrir/recolher o menu: mesma curva na barra e no conteúdo, para andarem juntos.
@@ -184,6 +186,7 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => 
         </nav>
 
         <div className="relative border-t border-white/[0.08] px-3 py-3">
+          <SystemSwitchCard to="arena" collapsed={collapsed} className="mb-2" />
           <SideItem item={SETTINGS_ITEM} active={activeKey === SETTINGS_ITEM.to} collapsed={collapsed} setRef={refFor(SETTINGS_ITEM.to)} />
           <div className={cn("mt-2 flex items-center rounded-xl", collapsed ? "flex-col gap-2 py-1" : "gap-2.5 bg-white/[0.04] p-2")}>
             <Avatar name={profile?.full_name || profile?.email || "M"} className="h-9 w-9 bg-gold/20 text-gold-bright" />
@@ -286,6 +289,7 @@ function MobileTopBar() {
         <div className="flex items-center gap-1.5">
           <button onClick={openSearch} className="grid h-9 w-9 place-items-center rounded-full text-foreground/80 hover:bg-tint/[0.06]" aria-label="Buscar"><Search className="h-[18px] w-[18px]" /></button>
           <NotificationBell />
+          <SystemSwitchButton to="arena" />
           <NavLink to="/admin/configuracoes" aria-label="Minha conta">
             <Avatar name={profile?.full_name || profile?.email || "M"} className="h-9 w-9 text-xs" />
           </NavLink>
@@ -516,6 +520,7 @@ export default function AdminLayout() {
   const location = useLocation();
   const [collapsed, setCollapsed] = useState(readCollapsed);
   useNotificationsRealtime();
+  useSystemFrame("espaco");
   // Navegador da equipe: o site (espacomaljj.com.br) não conta essas visitas nas métricas.
   useEffect(() => { markStaffBrowser(); }, []);
 

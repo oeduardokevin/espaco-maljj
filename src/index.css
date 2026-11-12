@@ -437,3 +437,130 @@
 .st-band { background: linear-gradient(90deg, rgb(var(--st) / 0.16), rgb(var(--st) / 0.04)); }
 .st-ring { box-shadow: inset 0 0 0 1px rgb(var(--st) / 0.35); }
 .st-bar { background: rgb(var(--st)); }
+
+/* ==========================================================================
+   Arena Maljj — segundo sistema no mesmo app.
+   Cores tiradas da logo (creme, amarelo, laranja, azul e preto) e da fachada
+   (letras marinho sobre areia). Escuro = "quadra coberta à noite".
+   A classe .arena entra no <html> só enquanto a Arena está aberta.
+   ========================================================================== */
+@layer base {
+  .arena {
+    --gold: 41 90% 54%;           /* amarelo da logo #F3B323 — destaque e botões */
+    --gold-deep: 34 86% 40%;
+    --gold-bright: 45 96% 62%;
+    --ink: 217 48% 11%;           /* marinho: texto sobre o amarelo */
+    --court-blue: 201 68% 51%;    /* azul da logo #2E9BD6 */
+    --court-orange: 13 80% 57%;   /* laranja da logo #E9603A */
+
+    --espresso: 217 46% 12%;      /* barra lateral marinho */
+    --espresso-2: 217 38% 17%;
+    --espresso-3: 217 30% 24%;
+    --espresso-fg: 38 52% 92%;
+    --espresso-muted: 214 20% 70%;
+
+    --background: 38 36% 93%;     /* areia clara #F3EDE2 */
+    --foreground: 217 42% 12%;
+    --card: 40 50% 98%;
+    --surface: 40 50% 98%;
+    --surface-2: 38 40% 95%;
+    --popover: 40 50% 98%;
+    --secondary: 36 26% 88%;
+    --muted: 36 24% 89%;
+    --muted-foreground: 217 14% 38%;
+    --accent: 41 70% 90%;
+    --border: 34 22% 82%;
+    --input: 34 20% 76%;
+    --gold-soft: 205 74% 33%;     /* texto de destaque: azul fechado */
+    --tint: 15 26 44;
+    --overlay: 217 46% 8%;
+    --shadow-rgb: 15 26 44;
+
+    --glass-rim: linear-gradient(160deg, rgb(46 155 214 / 0.40), rgb(46 155 214 / 0.12) 40%, rgb(243 179 35 / 0.30) 75%, rgb(233 96 58 / 0.45));
+    --glass-shadow: 0 1px 0 0 rgb(255 255 255 / 0.9) inset, 0 16px 34px -20px rgb(15 26 44 / 0.35), 0 2px 6px -2px rgb(15 26 44 / 0.12);
+    --amb-a: rgb(46 155 214 / 0.16);
+    --amb-b: rgb(233 96 58 / 0.10);
+    --amb-c: rgb(243 179 35 / 0.16);
+    --pill-bg: linear-gradient(180deg, rgb(243 179 35 / 0.24), rgb(243 179 35 / 0.12));
+    --pill-border: rgb(196 138 16 / 0.55);
+    --pill-shadow: 0 1px 0 0 rgb(255 255 255 / 0.7) inset, 0 6px 16px -10px rgb(196 138 16 / 0.6);
+  }
+  .arena.dark {
+    --espresso: 217 52% 6%;
+    --espresso-2: 217 40% 10%;
+    --espresso-3: 217 30% 16%;
+
+    --background: 217 42% 7.5%;   /* marinho quase preto #0B111C */
+    --foreground: 38 42% 92%;
+    --card: 217 36% 10.5%;
+    --surface: 217 36% 10.5%;
+    --surface-2: 217 38% 9%;
+    --popover: 217 36% 10.5%;
+    --secondary: 217 28% 15%;
+    --muted: 217 28% 14%;
+    --muted-foreground: 214 16% 67%;
+    --accent: 217 30% 16%;
+    --border: 217 24% 18%;
+    --input: 217 22% 24%;
+    --gold-soft: 43 94% 62%;      /* texto de destaque: amarelo */
+    --tint: 255 255 255;
+    --overlay: 0 0% 0%;
+    --shadow-rgb: 0 0 0;
+
+    --glass-bg: rgb(13 21 35 / 0.66);
+    --glass-bg-strong: rgb(11 17 28 / 0.88);
+    --glass-rim: linear-gradient(160deg, rgb(255 255 255 / 0.14), rgb(255 255 255 / 0.03) 30%, rgb(46 155 214 / 0.14) 65%, rgb(243 179 35 / 0.32));
+    --glass-shadow: 0 1px 0 0 rgb(255 255 255 / 0.05) inset, 0 18px 40px -18px rgb(0 0 0 / 0.8), 0 2px 8px -2px rgb(0 0 0 / 0.5);
+    --amb-a: rgb(46 155 214 / 0.14);
+    --amb-b: rgb(233 96 58 / 0.08);
+    --amb-c: rgb(243 179 35 / 0.07);
+    --amb-vignette: rgb(0 0 0 / 0.5);
+    --pill-bg: linear-gradient(180deg, rgb(255 255 255 / 0.06), rgb(243 179 35 / 0.08));
+    --pill-border: rgb(243 179 35 / 0.38);
+    --pill-shadow: 0 1px 0 0 rgb(255 255 255 / 0.05) inset, 0 8px 24px -12px rgb(243 179 35 / 0.45);
+  }
+  /* Títulos da Arena: grotesca larga e pesada, como a logo (a do Espaço é serifada). */
+  .arena .font-display {
+    font-family: "Archivo Variable", "Archivo", "Manrope Variable", system-ui, sans-serif;
+    font-weight: 800;
+    font-stretch: 112%;
+    letter-spacing: -0.015em;
+  }
+}
+
+/* ── Passagem entre sistemas ─────────────────────────────────────────────── */
+.sys-veil {
+  position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; overflow: hidden;
+  animation: sys-in 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.sys-veil[data-phase="out"] { animation: sys-out 0.4s cubic-bezier(0.4, 0, 0.2, 1) both; }
+.sys-veil--arena { background: #0b111c; color: #f3ede2; }
+.sys-veil--espaco { background: #15110d; color: #f1e7d6; }
+.sys-veil__center { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.sys-veil__seal, .sys-veil__mark { animation: sys-pop 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.06s both; }
+.sys-veil__seal { width: 104px; height: 104px; border-radius: 9999px; box-shadow: 0 0 0 6px rgb(243 237 226 / 0.06), 0 24px 60px -20px rgb(46 155 214 / 0.55); }
+.sys-veil__mark { width: 64px; filter: drop-shadow(0 12px 30px rgb(198 156 56 / 0.35)); }
+.sys-veil__name { margin-top: 22px; font-size: 26px; line-height: 1.1; animation: sys-rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.14s both; }
+.sys-veil--arena .sys-veil__name { font-family: "Archivo Variable", "Archivo", system-ui, sans-serif; font-weight: 800; font-stretch: 115%; letter-spacing: 0.01em; text-transform: uppercase; }
+.sys-veil--espaco .sys-veil__name { font-family: "Fraunces Variable", Georgia, serif; font-weight: 600; }
+.sys-veil__tag { margin-top: 6px; font-size: 13px; letter-spacing: 0.18em; text-transform: uppercase; opacity: 0.6; animation: sys-rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.2s both; }
+.sys-veil__bar { margin-top: 26px; width: 120px; height: 3px; border-radius: 9999px; background: rgb(255 255 255 / 0.08); overflow: hidden; }
+.sys-veil__bar i { display: block; height: 100%; width: 40%; border-radius: inherit; animation: sys-load 0.9s cubic-bezier(0.45, 0, 0.25, 1) infinite; }
+.sys-veil--arena .sys-veil__bar i { background: linear-gradient(90deg, #2e9bd6, #f3b323, #e9603a); }
+.sys-veil--espaco .sys-veil__bar i { background: linear-gradient(90deg, #8c6a1f, #e4c372, #8c6a1f); }
+/* Arena: as três faixas da logo cruzam a tela */
+.sys-veil__stripes { position: absolute; inset: -20%; transform: rotate(-18deg); display: flex; flex-direction: column; justify-content: center; gap: 22px; opacity: 0.9; }
+.sys-veil__stripes span { display: block; height: 34px; border-radius: 9999px; filter: blur(0.3px); animation: sys-sweep 1.1s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.sys-veil__stripes span:nth-child(1) { background: linear-gradient(90deg, transparent, rgb(243 179 35 / 0.22) 40%, rgb(243 179 35 / 0.05)); animation-delay: 0.02s; }
+.sys-veil__stripes span:nth-child(2) { background: linear-gradient(90deg, transparent, rgb(233 96 58 / 0.20) 45%, rgb(233 96 58 / 0.04)); animation-delay: 0.08s; margin-left: 8%; }
+.sys-veil__stripes span:nth-child(3) { background: linear-gradient(90deg, transparent, rgb(46 155 214 / 0.24) 50%, rgb(46 155 214 / 0.05)); animation-delay: 0.14s; margin-left: 16%; }
+.sys-veil__glow { position: absolute; width: 520px; height: 520px; border-radius: 9999px; background: radial-gradient(circle, rgb(198 156 56 / 0.22), transparent 62%); animation: sys-pop 0.8s cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes sys-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes sys-out { from { opacity: 1; } to { opacity: 0; visibility: hidden; } }
+@keyframes sys-pop { from { opacity: 0; transform: scale(0.82); } to { opacity: 1; transform: scale(1); } }
+@keyframes sys-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes sys-load { 0% { transform: translateX(-110%); } 100% { transform: translateX(260%); } }
+@keyframes sys-sweep { from { transform: translateX(-60%); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .sys-veil, .sys-veil *, .sys-veil[data-phase="out"] { animation-duration: 0.01s !important; animation-iteration-count: 1 !important; }
+}
