@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowUpRight, CalendarClock, Check, CircleDollarSign, Clock3, GraduationCap, MapPin, Plus, Settings2, Sparkles, Wallet, Globe, Users } from "lucide-react";
+import { ArrowUpRight, CircleDollarSign, Clock3, MapPin, Plus } from "lucide-react";
 import { useAuth, firstName } from "@/hooks/useAuth";
 import { KIND_LABEL, bookingName, hhmm, isoDay, useBookings, type Booking } from "../agendaData";
 import { useClasses } from "../escolinhaData";
@@ -144,16 +144,6 @@ function DayStrip({ ranges, now, bookings = [], date }: { ranges: [string, strin
     </div>
   );
 }
-
-const ROADMAP = [
-  { etapa: 1, title: "Base do sistema", text: "Troca entre Espaço e Arena, visual próprio, horários e preços", done: true, icon: Settings2 },
-  { etapa: 2, title: "Agenda por hora", text: "Avulsos, eventos e mensalistas com valor combinado", done: true, icon: CalendarClock },
-  { etapa: 3, title: "Escolinha", text: "Turmas, alunos, mensalidades e frequência", done: true, icon: GraduationCap },
-  { etapa: 4, title: "Cobranças", text: "Entradas, a receber, despesas e lembrete no WhatsApp", done: true, icon: Wallet },
-  { etapa: 5, title: "Site de reserva", text: "O cliente escolhe o horário, paga no Pix e envia o comprovante", done: true, icon: Globe },
-  { etapa: 7, title: "Painel e polimento", text: "Ocupação, mapa de horários, horários vagos e dados de exemplo", done: true, icon: Sparkles },
-  { etapa: 6, title: "Gestão do grupo", text: "Espaço e Arena somados, extrato para o contador e quem está devendo", done: true, icon: Users },
-];
 
 export default function ArenaHome() {
   const { profile } = useAuth();
@@ -306,34 +296,6 @@ export default function ArenaHome() {
           </section>
         </div>
       </div>
-
-      {/* Construção do sistema */}
-      <section className="card p-5 sm:p-6">
-        <header className="mb-4 flex items-center gap-2.5">
-          <span className="grid h-9 w-9 place-items-center rounded-xl bg-tint/[0.06] text-foreground/80"><Users className="h-[18px] w-[18px]" /></span>
-          <div>
-            <h2 className="text-[17px] font-bold leading-tight">O que vem por aí</h2>
-            <p className="text-[13px] text-muted-foreground">Cada etapa entra no sistema assim que fica pronta</p>
-          </div>
-        </header>
-        <ol className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-          {ROADMAP.map((r) => {
-            const Icon = r.icon;
-            return (
-              <li key={r.etapa} className={cn("relative rounded-2xl p-4 ring-1 ring-inset", r.done ? "bg-gold/[0.12] ring-gold/40" : "bg-tint/[0.03] ring-border")}>
-                <div className="flex items-center justify-between">
-                  <span className={cn("grid h-8 w-8 place-items-center rounded-lg", r.done ? "bg-gold text-ink" : "bg-tint/[0.06] text-muted-foreground")}>
-                    {r.done ? <Check className="h-4 w-4" strokeWidth={3} /> : <Icon className="h-4 w-4" />}
-                  </span>
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Etapa {r.etapa}</span>
-                </div>
-                <p className="mt-3 font-semibold leading-tight">{r.title}</p>
-                <p className="mt-1 text-[13px] leading-snug text-muted-foreground">{r.text}</p>
-              </li>
-            );
-          })}
-        </ol>
-      </section>
     </div>
   );
 }
