@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { CircleDollarSign, Clock3, Loader2, Minus, Plus, Store, Volleyball } from "lucide-react";
+import { CircleDollarSign, Clock3, Copy, ExternalLink, FlaskConical, Globe, Loader2, Minus, Plus, Store, Trash2, Volleyball } from "lucide-react";
+import { PIX_PLACEHOLDER, PIX_TYPE_LABEL, displayPixKey, guessPixType, maskPixInput, normalizePixKey, pixKeyError, type PixKeyType } from "@/lib/pixKey";
+import { SITE_BASE } from "../site/SiteShell";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { MoneyInput } from "@/components/form/MoneyInput";
@@ -87,6 +91,45 @@ function DayRow({ day, ranges, onChange }: { day: number; ranges: Range[]; onCha
   );
 }
 
+/** Dados de exemplo da apresentação: aviso + botão para apagar tudo de uma vez. */
+function DemoData() {
+  const qc = useQueryClient();
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const rpc = (fn: string) => (supabase as any).rpc(fn);
+  const { data: has } = useQuery({ queryKey: ["arena", "demo"], queryFn: async () => { const { data, error } = await rpc("arena_has_demo"); if (error) throw error; return !!data; } });
+  const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy] = useState(false);
+  if (!has) return null;
+  async function clear() {
+    setBusy(true);
+    const { error } = await rpc("arena_clear_demo");
+    setBusy(false);
+    if (error) return toast.error("Não foi possível apagar agora.");
+    toast.success("Dados de exemplo apagados. A Arena está zerada para começar.");
+    setConfirm(false);
+    void qc.invalidateQueries({ queryKey: ["arena"] });
+  }
+  return (
+    <section className="card border-dashed p-5 sm:p-6">
+      <header className="flex flex-wrap items-center gap-3">
+        <span className="grid h-10 w-10 place-items-center rounded-xl bg-gold/15 text-gold-soft"><FlaskConical className="h-5 w-5" /></span>
+        <div className="min-w-0 flex-1">
+          <h2 className="text-[17px] font-bold leading-tight">Dados de exemplo</h2>
+          <p className="text-[13px] text-muted-foreground">Clientes, jogos, alunos e despesas fictícios para a apresentação. Apague antes de começar a usar de verdade.</p>
+        </div>
+        {!confirm ? (
+          <Button variant="outline" onClick={() => setConfirm(true)}><Trash2 /> Apagar exemplos</Button>
+        ) : (
+          <div className="flex gap-2">
+            <Button variant="ghost" onClick={() => setConfirm(false)}>Manter</Button>
+            <Button variant="destructive" disabled={busy} onClick={clear}>{busy ? <Loader2 className="animate-spin" /> : <Trash2 />} Apagar tudo de exemplo</Button>
+          </div>
+        )}
+      </header>
+    </section>
+  );
+}
+
 const overlaps = (r: Range[]) => {
   const s = [...r].sort((a, b) => toMin(a[0]) - toMin(b[0]));
   return s.some((x, i) => i > 0 && toMin(x[0]) < toMin(s[i - 1][1]));
@@ -103,6 +146,7 @@ export default function ArenaSettings() {
   const [prices, setPrices] = useState({ avulso: "", mensalista: "", evento: "" });
   const [hours, setHours] = useState<Hours>({});
   const [court, setCourt] = useState<ArenaCourt | null>(null);
+  const [site, setSite] = useState({ open: true, days: 21, hold: 30, address: "", pixType: "cnpj" as PixKeyType, pixKey: "", holder: "", bank: "" });
 
   useEffect(() => {
     if (!s) return;
@@ -110,7 +154,10 @@ export default function ArenaSettings() {
     setWhats(s.whatsapp ? maskPhone(s.whatsapp.replace(/^55/, "")) : "");
     setPrices({ avulso: moneyInput(s.price_avulso), mensalista: moneyInput(s.price_mensalista), evento: moneyInput(s.price_evento) });
     setHours(s.hours ?? {});
+    const t = (s.pix_key_type as PixKeyType) || guessPixType(s.pix_key);
+    setSite({ open: s.site_open, days: s.site_days_ahead, hold: s.hold_minutes, address: s.address ?? "", pixType: t, pixKey: s.pix_key ? displayPixKey(t, s.pix_key) : "", holder: s.pix_holder ?? "", bank: s.pix_bank ?? "" });
   }, [s]);
+  const siteUrl = `${window.location.origin}${SITE_BASE}`;
   useEffect(() => { if (courts?.[0]) setCourt(courts[0]); }, [courts]);
 
   const badDays = useMemo(() => WEEK_ORDER.filter((d) => overlaps(hours[String(d)] ?? [])), [hours]);
@@ -121,6 +168,10 @@ export default function ArenaSettings() {
     const pa = parseMoney(prices.avulso), pm = parseMoney(prices.mensalista), pe = parseMoney(prices.evento);
     if (pa == null || pm == null || pe == null) return toast.error("Preencha o valor da hora dos três tipos.");
     const digits = onlyDigits(whats);
+    const pixKey = site.pixKey.trim() ? normalizePixKey(site.pixType, site.pixKey) : null;
+    const pixErr = pixKey ? pixKeyError(site.pixType, pixKey) : null;
+    if (pixErr) return toast.error(pixErr);
+    if (site.open && !pixKey) return toast.error("Para abrir o site de reservas, informe a chave Pix.");
     try {
       const clean: Hours = {};
       for (const d of WEEK_ORDER) clean[String(d)] = [...(hours[String(d)] ?? [])].sort((a, b) => toMin(a[0]) - toMin(b[0]));
@@ -129,6 +180,8 @@ export default function ArenaSettings() {
         whatsapp: digits ? `55${digits}` : null,
         price_avulso: pa, price_mensalista: pm, price_evento: pe,
         hours: clean,
+        site_open: site.open, site_days_ahead: site.days, hold_minutes: site.hold, address: site.address.trim() || null,
+        pix_key: pixKey, pix_key_type: pixKey ? site.pixType : null, pix_holder: site.holder.trim() || null, pix_bank: site.bank.trim() || null,
       });
       if (court) await saveCourt.mutateAsync({ id: court.id, name: court.name.trim() || "Quadra", surface: court.surface, covered: court.covered, sports: court.sports });
       toast.success("Configurações da Arena salvas.");
@@ -225,6 +278,48 @@ export default function ArenaSettings() {
           </div>
         </Section>
       </div>
+
+
+      <Section icon={Globe} title="Site de reserva" subtitle="Onde o cliente escolhe o horário e paga no Pix">
+        <div className="space-y-5">
+          <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-tint/[0.04] p-3 ring-1 ring-inset ring-border">
+            <span className="min-w-0 flex-1 truncate px-1 text-[14px] font-semibold tabular">{siteUrl.replace(/^https?:\/\//, "")}</span>
+            <Button size="sm" variant="outline" className="h-9" onClick={() => navigator.clipboard?.writeText(siteUrl).then(() => toast.success("Link copiado."), () => toast.error("Não foi possível copiar."))}><Copy /> Copiar link</Button>
+            <Button size="sm" variant="outline" className="h-9" asChild><a href={SITE_BASE} target="_blank" rel="noreferrer"><ExternalLink /> Abrir</a></Button>
+          </div>
+          <label className="flex items-center justify-between gap-4 rounded-2xl bg-tint/[0.04] px-4 py-3 ring-1 ring-inset ring-border">
+            <span><span className="block text-[14.5px] font-semibold">Aceitar reservas pelo site</span><span className="block text-[13px] text-muted-foreground">Desligado, o site mostra o WhatsApp no lugar da agenda.</span></span>
+            <Switch checked={site.open} onCheckedChange={(v) => setSite({ ...site, open: v })} />
+          </label>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="block"><span className="mb-1.5 block text-[13.5px] font-semibold">Mostrar horários até</span>
+              <select className="field" value={site.days} onChange={(e) => setSite({ ...site, days: Number(e.target.value) })}>
+                {[7, 14, 21, 30, 45, 60].map((d) => <option key={d} value={d}>{d} dias à frente</option>)}
+              </select></label>
+            <label className="block"><span className="mb-1.5 block text-[13.5px] font-semibold">Tempo para pagar</span>
+              <select className="field" value={site.hold} onChange={(e) => setSite({ ...site, hold: Number(e.target.value) })}>
+                {[15, 20, 30, 45, 60, 120].map((m) => <option key={m} value={m}>{m < 60 ? `${m} minutos` : `${m / 60} ${m === 60 ? "hora" : "horas"}`}</option>)}
+              </select>
+              <span className="mt-1 block text-[12.5px] text-muted-foreground">Sem comprovante nesse prazo, o horário volta a ficar livre.</span></label>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-[180px_1fr]">
+            <label className="block"><span className="mb-1.5 block text-[13.5px] font-semibold">Tipo da chave Pix</span>
+              <select className="field" value={site.pixType} onChange={(e) => setSite({ ...site, pixType: e.target.value as PixKeyType, pixKey: "" })}>
+                {(Object.keys(PIX_TYPE_LABEL) as PixKeyType[]).map((t) => <option key={t} value={t}>{PIX_TYPE_LABEL[t]}</option>)}
+              </select></label>
+            <label className="block"><span className="mb-1.5 block text-[13.5px] font-semibold">Chave Pix</span>
+              <input className="field tabular" value={site.pixKey} placeholder={PIX_PLACEHOLDER[site.pixType]} onChange={(e) => setSite({ ...site, pixKey: maskPixInput(site.pixType, e.target.value) })} /></label>
+            <label className="block"><span className="mb-1.5 block text-[13.5px] font-semibold">Banco</span>
+              <input className="field" value={site.bank} onChange={(e) => setSite({ ...site, bank: e.target.value })} placeholder="Ex.: Inter" /></label>
+            <label className="block"><span className="mb-1.5 block text-[13.5px] font-semibold">Nome que aparece no Pix</span>
+              <input className="field" value={site.holder} onChange={(e) => setSite({ ...site, holder: e.target.value })} /></label>
+          </div>
+          <label className="block"><span className="mb-1.5 block text-[13.5px] font-semibold">Endereço</span>
+            <input className="field" value={site.address} onChange={(e) => setSite({ ...site, address: e.target.value })} placeholder="Rua, número · bairro · cidade" /></label>
+        </div>
+      </Section>
+
+      <DemoData />
 
       <div className="fixed bottom-[calc(var(--safe-bottom)+92px)] right-4 z-30 lg:bottom-6 lg:right-8">
         <Button onClick={save} disabled={busy} className="h-12 px-6 shadow-lift">

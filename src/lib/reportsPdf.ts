@@ -49,7 +49,7 @@ async function logoData(): Promise<string | null> {
 type Col = { h: string; w: number; align?: "left" | "right"; bold?: boolean };
 
 /** Documento com cabeçalho da marca, tabela que quebra página e rodapé numerado. */
-async function newDoc(title: string, subtitle: string, landscape: boolean) {
+export async function newDoc(title: string, subtitle: string, landscape: boolean) {
   const { jsPDF } = await import("jspdf");
   const doc: jsPDFType = new jsPDF({ unit: "mm", format: "a4", orientation: landscape ? "landscape" : "portrait" });
   const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), M = 12;
@@ -155,7 +155,7 @@ async function newDoc(title: string, subtitle: string, landscape: boolean) {
   return { table, heading, kpis, note, finish };
 }
 
-function download(blob: Blob, name: string) {
+export function download(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   // Sem acentos: o Chrome troca nomes com "ç"/"ã" por "download".

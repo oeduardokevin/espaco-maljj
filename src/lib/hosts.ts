@@ -29,7 +29,7 @@ export const siteOrigin = () => (isDemo() ? demoOrigin() : SITE ?? window.locati
 export const appOrigin = () => (isDemo() ? demoOrigin() : APP ?? window.location.origin);
 
 const PANEL = /^\/(admin|arena|entrar|primeiro-acesso|app)(\/|$)/;
-const PUBLIC = /^\/(reservar|contrato|privacidade|termos|bio)(\/|$)/;
+const PUBLIC = /^\/(reservar|arenamaljj|contrato|privacidade|termos|bio)(\/|$)/;
 
 /** Para onde mandar a pessoa quando abriu a página no endereço errado (ou null para ficar). */
 export function wrongHostTarget(pathname: string, search = "", hash = ""): string | null {

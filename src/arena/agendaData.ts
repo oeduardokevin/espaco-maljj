@@ -35,6 +35,19 @@ export interface Booking {
   status: "ativa" | "cancelada";
   notes: string | null;
   client?: { id: string; name: string; phone: string | null } | null;
+  /** Reservas feitas pelo site público. */
+  source?: "equipe" | "site";
+  hold_until?: string | null;
+  receipt_path?: string | null;
+  receipt_at?: string | null;
+}
+
+/** Abre o comprovante enviado pelo site (link temporário de 10 minutos). */
+export async function openReceipt(path: string) {
+  const w = window.open("", "_blank");
+  const { data, error } = await supabase.storage.from("comprovantes").createSignedUrl(path, 600);
+  if (error || !data?.signedUrl) { w?.close(); throw error ?? new Error("Comprovante não encontrado."); }
+  if (w) w.location.href = data.signedUrl; else window.location.href = data.signedUrl;
 }
 
 export interface Series {
@@ -218,6 +231,26 @@ export function useCreateSeries() {
       return data as { series_id: string; created: number; skipped: string[] };
     },
     onSuccess: inv,
+  });
+}
+
+/** Reservas do site ainda sem pagamento confirmado (de hoje em diante). */
+export function useSiteRequests() {
+  return useQuery({
+    queryKey: ["arena", "bookings", "site"],
+    queryFn: async (): Promise<Booking[]> => {
+      const today = new Date().toLocaleDateString("en-CA");
+      const { data, error } = await db.from("arena_bookings").select("*, client:arena_clients(id, name, phone)")
+        .eq("source", "site").eq("status", "ativa").in("payment_status", ["pendente", "parcial"]).gte("date", today)
+        .order("receipt_at", { ascending: false, nullsFirst: false }).order("date").order("start_time");
+      if (error) throw error;
+      const now = Date.now();
+      return (data ?? [])
+        .map((b: Booking) => ({ ...b, price: Number(b.price), paid_amount: Number(b.paid_amount) }))
+        // horário segurado que já passou do prazo some na hora (a limpeza automática roda a cada 5 min)
+        .filter((b: Booking) => b.receipt_path || !b.hold_until || new Date(b.hold_until).getTime() > now);
+    },
+    refetchInterval: 30_000,
   });
 }
 

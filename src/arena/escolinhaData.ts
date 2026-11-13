@@ -123,7 +123,7 @@ export function useFees(month: string) {
 export function useAttendance(classId: string | null, date: string) {
   return useQuery({
     queryKey: schoolKeys.attendance(classId ?? "", date),
-    enabled: !!classId,
+    enabled: !!classId && /^\d{4}-\d{2}-\d{2}$/.test(date),
     queryFn: async (): Promise<Record<string, boolean>> => {
       const { data, error } = await db.from("arena_attendance").select("student_id, present").eq("class_id", classId).eq("date", date);
       if (error) throw error;

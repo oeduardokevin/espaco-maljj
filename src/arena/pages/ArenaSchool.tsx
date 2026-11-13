@@ -384,22 +384,31 @@ function FeesTab() {
             const msg = `Olá! Aqui é da Arena Maljj. A mensalidade de ${monthLabel(f.ref_month)} de ${f.student?.name} (${f.class?.name}) no valor de ${brl(f.amount)} ${isLate ? "está em aberto desde" : "vence em"} ${new Date(f.due_date + "T12:00:00").toLocaleDateString("pt-BR")}. Qualquer dúvida, é só chamar!`;
             const wa = f.status === "pendente" ? waLink(contactOf(f.student), msg) : null;
             return (
-              <li key={f.id} className="flex flex-wrap items-center gap-3 px-4 py-3 sm:px-5">
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-semibold">{f.student?.name}</span>
-                  <span className="block truncate text-[13px] text-muted-foreground">{f.class?.name} · vence {new Date(f.due_date + "T12:00:00").toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })}</span>
-                </span>
-                <span className="text-[15px] font-bold tabular">{brl(f.amount)}</span>
-                <span className={cn("rounded-full px-2.5 py-1 text-[12px] font-semibold",
-                  f.status === "pago" ? "bg-success/15 text-success" : f.status === "isento" ? "bg-muted text-muted-foreground" : isLate ? "bg-destructive/10 text-destructive" : "bg-warning/15 text-warning")}>
-                  {f.status === "pago" ? `Pago${f.payment_method ? ` · ${METHOD_LABEL[f.payment_method]}` : ""}` : f.status === "isento" ? "Isento" : isLate ? "Atrasada" : "Em aberto"}
-                </span>
-                <div className="flex items-center gap-1">
-                  {wa && <a href={wa} target="_blank" rel="noreferrer" className="grid h-9 w-9 place-items-center rounded-full text-success hover:bg-success/10" aria-label="Cobrar no WhatsApp" title="Cobrar no WhatsApp"><MessageCircle className="h-4 w-4" /></a>}
+              <li key={f.id} className="px-4 py-3.5 sm:flex sm:items-center sm:gap-4 sm:px-5 sm:py-3">
+                {/* No celular: nome e valor em cima, turma e situação embaixo, botões numa linha própria */}
+                <div className="flex min-w-0 flex-1 items-start gap-3">
+                  <span className="min-w-0 flex-1">
+                    <span className="block break-words font-semibold leading-snug">{f.student?.name}</span>
+                    <span className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">{f.class?.name} · vence {new Date(f.due_date + "T12:00:00").toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })}</span>
+                  </span>
+                  <span className="flex shrink-0 flex-col items-end gap-1.5 sm:flex-row sm:items-center sm:gap-3">
+                    <span className="text-[15px] font-bold tabular">{brl(f.amount)}</span>
+                    <span className={cn("whitespace-nowrap rounded-full px-2.5 py-0.5 text-[12px] font-semibold sm:py-1",
+                      f.status === "pago" ? "bg-success/15 text-success" : f.status === "isento" ? "bg-muted text-muted-foreground" : isLate ? "bg-destructive/10 text-destructive" : "bg-warning/15 text-warning")}>
+                      {f.status === "pago" ? `Pago${f.payment_method ? ` · ${METHOD_LABEL[f.payment_method]}` : ""}` : f.status === "isento" ? "Isento" : isLate ? "Atrasada" : "Em aberto"}
+                    </span>
+                  </span>
+                </div>
+                <div className={cn("flex items-center gap-2 sm:mt-0 sm:shrink-0 sm:gap-1", f.status === "pendente" ? "mt-3" : "mt-1.5 justify-end")}>
+                  {wa && (
+                    <a href={wa} target="_blank" rel="noreferrer" className="inline-flex h-10 items-center gap-1.5 rounded-full px-3.5 text-[13.5px] font-semibold text-success ring-1 ring-inset ring-success/30 hover:bg-success/10 sm:h-9 sm:w-9 sm:justify-center sm:px-0 sm:ring-0" aria-label="Cobrar no WhatsApp" title="Cobrar no WhatsApp">
+                      <MessageCircle className="h-4 w-4" /><span className="sm:hidden">Cobrar</span>
+                    </a>
+                  )}
                   {f.status === "pendente" ? (
-                    <Button size="sm" className="h-9" onClick={() => { setPaying(f); setMethod("pix"); }}><Check /> Recebi</Button>
+                    <Button size="sm" className="h-10 flex-1 sm:h-9 sm:flex-none" onClick={() => { setPaying(f); setMethod("pix"); }}><Check /> Recebi {brl(f.amount)}</Button>
                   ) : (
-                    <Button size="sm" variant="ghost" className="h-9 text-muted-foreground" disabled={update.isPending}
+                    <Button size="sm" variant="ghost" className="h-8 px-2 text-[13px] text-muted-foreground sm:h-9" disabled={update.isPending}
                       onClick={() => update.mutateAsync({ id: f.id, status: "pendente", paid_at: null, payment_method: null }).then(() => toast.success("Desfeito."))}>Desfazer</Button>
                   )}
                 </div>
@@ -441,12 +450,13 @@ function AttendanceTab() {
   const { data: enrollments = [] } = useEnrollments();
   const [classId, setClassId] = useState<string | null>(null);
   const cls = classes.find((c) => c.id === classId) ?? classes[0] ?? null;
-  const [date, setDate] = useState("");
-  useEffect(() => { if (cls) setDate(lastClassDate(cls.weekday)); }, [cls?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  const { data: saved = {} } = useAttendance(cls?.id ?? null, date);
+  const [picked, setDate] = useState<{ cls: string; date: string } | null>(null);
+  // A data nasce junto com a turma (sem um render com data vazia, que gerava erro 400).
+  const date = cls ? (picked?.cls === cls.id ? picked.date : lastClassDate(cls.weekday)) : "";
+  const { data: saved } = useAttendance(cls?.id ?? null, date);
   const save = useSaveAttendance();
   const [marks, setMarks] = useState<Record<string, boolean>>({});
-  useEffect(() => setMarks(saved), [saved]);
+  useEffect(() => setMarks(saved ?? {}), [saved]);
   const roster = enrollments.filter((e) => cls && e.class_id === cls.id && e.status === "ativa");
   const present = roster.filter((e) => marks[e.student_id]).length;
 
@@ -466,9 +476,9 @@ function AttendanceTab() {
         <div className="card p-5">
           <div className="mb-4 flex flex-wrap items-center gap-3">
             <div className="flex items-center gap-1.5">
-              <Button variant="outline" size="icon" className="h-9 w-9 rounded-full" onClick={() => setDate(addDays(date, -7))} aria-label="Aula anterior"><ChevronLeft /></Button>
+              <Button variant="outline" size="icon" className="h-9 w-9 rounded-full" onClick={() => cls && setDate({ cls: cls.id, date: addDays(date, -7) })} aria-label="Aula anterior"><ChevronLeft /></Button>
               <span className="min-w-[150px] text-center font-semibold">{date && new Date(date + "T12:00:00").toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "short" })}</span>
-              <Button variant="outline" size="icon" className="h-9 w-9 rounded-full" onClick={() => setDate(addDays(date, 7))} aria-label="Próxima aula"><ChevronRight /></Button>
+              <Button variant="outline" size="icon" className="h-9 w-9 rounded-full" onClick={() => cls && setDate({ cls: cls.id, date: addDays(date, 7) })} aria-label="Próxima aula"><ChevronRight /></Button>
             </div>
             <span className="ml-auto text-[14px] text-muted-foreground">{present} de {roster.length} presentes</span>
           </div>

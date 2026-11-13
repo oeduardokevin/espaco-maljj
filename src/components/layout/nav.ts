@@ -1,5 +1,5 @@
 import {
-  CalendarDays, FileBarChart, FileSignature, LayoutDashboard, LineChart, Settings, Users, Wallet,
+  Building2, CalendarDays, FileBarChart, FileSignature, LayoutDashboard, LineChart, Settings, Users, Wallet,
   type LucideIcon,
 } from "lucide-react";
 
@@ -33,6 +33,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { to: "/admin/financeiro", label: "Financeiro", icon: Wallet, hint: "Entradas, despesas e a receber" },
       { to: "/admin/relatorios", label: "Relatórios", icon: FileBarChart, hint: "PDF e planilha" },
+      { to: "/admin/grupo", label: "Grupo Maljj", short: "Grupo", icon: Building2, hint: "Espaço + Arena e extrato do contador" },
     ],
   },
   {

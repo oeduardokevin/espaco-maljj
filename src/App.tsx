@@ -24,6 +24,10 @@ const ArenaLayout = lazy(loadSystem.arena);
 const ArenaHome = lazy(() => import("@/arena/pages/ArenaHome"));
 const ArenaSettings = lazy(() => import("@/arena/pages/ArenaSettings"));
 const ArenaFinance = lazy(() => import("@/arena/pages/ArenaFinance"));
+const GroupPage = lazy(() => import("@/components/grupo/GroupPage"));
+const ArenaPanel = lazy(() => import("@/arena/pages/ArenaPanel"));
+const ArenaSite = lazy(() => import("@/arena/site/ArenaSite"));
+const ArenaSiteBooking = lazy(() => import("@/arena/site/ArenaSiteBooking"));
 const ArenaAgenda = lazy(() => import("@/arena/pages/ArenaAgenda"));
 const ArenaClients = lazy(() => import("@/arena/pages/ArenaClients"));
 const ArenaSchool = lazy(() => import("@/arena/pages/ArenaSchool"));
@@ -159,6 +163,8 @@ export default function App() {
                   <Route path="/app" element={<AppEntry />} />
                   <Route path="/bio" element={<Navigate to={BIO_TARGET} replace />} />
                   <Route path="/reservar" element={<Reservar />} />
+                  <Route path="/arenamaljj" element={<ArenaSite />} />
+                  <Route path="/arenamaljj/reserva/:token" element={<ArenaSiteBooking />} />
                   <Route path="/privacidade" element={<PrivacyPage />} />
                   <Route path="/termos" element={<TermsPage />} />
                   <Route path="/contrato/:token" element={<ContractPage />} />
@@ -177,6 +183,7 @@ export default function App() {
                     <Route path="clientes" element={<Clients />} />
                     <Route path="financeiro" element={<Financial />} />
                     <Route path="relatorios" element={<Reports />} />
+                    <Route path="grupo" element={<GroupPage />} />
                     <Route path="configuracoes" element={<Settings />} />
                     <Route path="metricas" element={<SiteMetrics />} />
                     <Route path="*" element={<Navigate to="/admin" replace />} />
@@ -191,6 +198,8 @@ export default function App() {
                       <Route path="clientes" element={<ArenaClients />} />
                       <Route path="escolinha" element={<ArenaSchool />} />
                       <Route path="financeiro" element={<ArenaFinance />} />
+                      <Route path="painel" element={<ArenaPanel />} />
+                      <Route path="grupo" element={<GroupPage />} />
                       <Route path="configuracoes" element={<ArenaSettings />} />
                       <Route path="*" element={<Navigate to="/arena" replace />} />
                     </Route>

@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowUpRight, CalendarClock, Check, CircleDollarSign, Clock3, GraduationCap, MapPin, Settings2, Wallet, Globe, Users } from "lucide-react";
+import { ArrowUpRight, CalendarClock, Check, CircleDollarSign, Clock3, GraduationCap, MapPin, Plus, Settings2, Sparkles, Wallet, Globe, Users } from "lucide-react";
 import { useAuth, firstName } from "@/hooks/useAuth";
-import { bookingName, hhmm, isoDay, useBookings, type Booking } from "../agendaData";
+import { KIND_LABEL, bookingName, hhmm, isoDay, useBookings, type Booking } from "../agendaData";
 import { useClasses } from "../escolinhaData";
+import { SiteRequests } from "../components/SiteRequests";
 import { brl } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import {
@@ -16,67 +17,130 @@ function greeting(d: Date) {
 }
 
 /** Faixa do dia: do primeiro ao último horário, com a hora atual marcada. */
-function DayStrip({ ranges, now, bookings = [] }: { ranges: [string, string][]; now: Date; bookings?: Booking[] }) {
-  if (!ranges.length) {
+type Seg =
+  | { type: "free"; s: number; e: number }
+  | { type: "booking"; s: number; e: number; b: Booking }
+  | { type: "closed"; s: number; e: number };
+
+const fmtH = (m: number) => `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, "0") : ""}`;
+const KIND_TONE: Record<string, string> = { mensalista: "var(--court-orange)", evento: "var(--plum)", aula: "var(--success)", avulso: "var(--gold)" };
+
+/** Divide o dia em blocos: horas livres (uma por bloco), reservas (do tamanho que ocupam) e intervalos fechados. */
+function daySegments(ranges: [string, string][], bookings: Booking[]): Seg[] {
+  const bs = bookings.map((b) => ({ b, s: toMin(hhmm(b.start_time)), e: toMin(hhmm(b.end_time)) })).sort((x, y) => x.s - y.s);
+  const open = ranges.map(([a, z]) => [toMin(a), toMin(z)] as const).sort((x, y) => x[0] - y[0]);
+  const start = Math.min(...open.map((r) => r[0]), ...bs.map((x) => x.s));
+  const end = Math.max(...open.map((r) => r[1]), ...bs.map((x) => x.e));
+  const isOpen = (m: number) => open.some(([a, z]) => m >= a && m < z);
+  const out: Seg[] = [];
+  let m = start;
+  while (m < end) {
+    const hit = bs.find((x) => x.s <= m && x.e > m);
+    if (hit) { out.push({ type: "booking", s: hit.s, e: hit.e, b: hit.b }); m = hit.e; continue; }
+    const nextB = bs.find((x) => x.s > m)?.s ?? Infinity;
+    if (isOpen(m)) {
+      const closeAt = open.find(([a, z]) => m >= a && m < z)![1];
+      const e = Math.min(m + 60 - (m % 60 || 0), closeAt, nextB, end);
+      out.push({ type: "free", s: m, e });
+      m = e;
+    } else {
+      const nextOpen = open.find(([a]) => a > m)?.[0] ?? end;
+      const e = Math.min(nextOpen, nextB, end);
+      const last = out[out.length - 1];
+      if (last?.type === "closed") last.e = e; else out.push({ type: "closed", s: m, e });
+      m = e;
+    }
+  }
+  return out;
+}
+
+function DayStrip({ ranges, now, bookings = [], date }: { ranges: [string, string][]; now: Date; bookings?: Booking[]; date: string }) {
+  const nowRef = useRef<HTMLAnchorElement | null>(null);
+  const scroller = useRef<HTMLDivElement | null>(null);
+  const segs = useMemo(() => (ranges.length || bookings.length ? daySegments(ranges, bookings) : []), [ranges, bookings]);
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  useEffect(() => {
+    const el = nowRef.current, box = scroller.current;
+    if (el && box && box.scrollWidth > box.clientWidth) box.scrollTo({ left: el.offsetLeft - 16, behavior: "smooth" });
+  }, [segs.length]);
+
+  if (!segs.length) {
     return <p className="rounded-2xl border border-dashed border-white/15 px-4 py-6 text-center text-[14px] text-espresso-muted">Hoje a quadra não abre.</p>;
   }
-  const start = Math.min(...ranges.map(([a]) => toMin(a)), ...bookings.map((b) => toMin(hhmm(b.start_time))));
-  const end = Math.max(...ranges.map(([, b]) => toMin(b)), ...bookings.map((b) => toMin(hhmm(b.end_time))));
-  const span = end - start;
-  const hours: number[] = [];
-  for (let m = Math.ceil(start / 60) * 60; m <= end; m += 60) hours.push(m);
-  const nowMin = now.getHours() * 60 + now.getMinutes();
-  const nowPct = ((nowMin - start) / span) * 100;
   return (
-    <div>
-      {/* Trilho em pílula de vidro: tudo dentro dele também é pílula */}
-      <div className="relative h-14 rounded-full bg-white/[0.03] p-1.5 shadow-[inset_0_1px_0_rgb(255_255_255/0.06),inset_0_-8px_18px_-12px_rgb(0_0_0/0.6)] ring-1 ring-inset ring-white/[0.09]">
-        <div className="relative h-full">
-          {/* horário aberto: vidro claro */}
-          {ranges.map(([a, b]) => (
-            <div
-              key={a}
-              className="absolute inset-y-0 rounded-full bg-[linear-gradient(180deg,rgb(243_237_226/0.10),rgb(243_237_226/0.04))] ring-1 ring-inset ring-[rgb(243_237_226/0.12)]"
-              style={{ left: `${((toMin(a) - start) / span) * 100}%`, width: `${((toMin(b) - toMin(a)) / span) * 100}%` }}
-            />
-          ))}
-          {/* marcas das horas: pontinhos discretos */}
-          {hours.slice(1, -1).map((m) => (
-            <span key={m} className="absolute top-1/2 h-1 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/20" style={{ left: `${((m - start) / span) * 100}%` }} />
-          ))}
-          {bookings.map((b) => {
-            const s = toMin(hhmm(b.start_time)), e = toMin(hhmm(b.end_time));
-            const tone = b.kind === "mensalista" ? "var(--court-orange)" : b.kind === "evento" ? "var(--plum)" : b.kind === "aula" ? "var(--success)" : "var(--gold)";
+    <div ref={scroller} className="no-scrollbar -mx-5 overflow-x-auto px-5 sm:-mx-0 sm:px-0">
+      <ol className="flex min-w-max gap-1.5 sm:min-w-0">
+        {segs.map((g) => {
+          const hours = (g.e - g.s) / 60;
+          const past = g.e <= nowMin;
+          const live = g.s <= nowMin && nowMin < g.e;
+          const progress = live ? ((nowMin - g.s) / (g.e - g.s)) * 100 : 0;
+          const style = { flexGrow: hours, flexBasis: 0, minWidth: `${Math.max(hours, g.type === "closed" ? 0.5 : 1) * (g.type === "closed" ? 56 : 116)}px` };
+          if (g.type === "closed") {
             return (
+              <li key={`c${g.s}`} style={style} className="grid place-items-center rounded-2xl bg-[repeating-linear-gradient(135deg,rgb(255_255_255/0.035)_0_6px,transparent_6px_12px)] px-2 text-center text-[11.5px] font-semibold text-espresso-muted/70">
+                fechado
+              </li>
+            );
+          }
+          const time = `${fmtH(g.s)}–${fmtH(g.e)}`;
+          const liveTag = live && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-gold px-1.5 py-px text-[10.5px] font-bold uppercase tracking-wider text-ink">
+              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-ink" /> agora
+            </span>
+          );
+          const bar = live && (
+            <span className="absolute inset-x-3 bottom-2 h-[3px] overflow-hidden rounded-full bg-white/10">
+              <span className="block h-full rounded-full bg-gold" style={{ width: `${progress}%` }} />
+            </span>
+          );
+          if (g.type === "free") {
+            return (
+              <li key={`f${g.s}`} style={style} className="flex">
+                <Link
+                  ref={live ? nowRef : undefined}
+                  to={`/arena/agenda?novo=${date}&hora=${String(Math.floor(g.s / 60)).padStart(2, "0")}:${String(g.s % 60).padStart(2, "0")}`}
+                  aria-label={`Livre das ${time}. Reservar`}
+                  className={cn(
+                    "group relative flex min-h-[84px] w-full flex-col justify-between rounded-2xl border border-dashed px-3 py-2.5 transition-colors",
+                    past ? "border-white/[0.07] text-espresso-muted/45" : "border-white/[0.16] text-espresso-muted hover:border-gold/60 hover:bg-gold/[0.06] hover:text-espresso-fg",
+                    live && "border-solid border-gold/70 bg-gold/[0.07] text-espresso-fg",
+                  )}
+                >
+                  <span className="flex items-center justify-between gap-1 whitespace-nowrap text-[12px] font-semibold tabular">{time}{liveTag}</span>
+                  <span className="flex items-center gap-1 text-[13.5px] font-semibold">
+                    {past ? "Passou" : <>Livre <Plus className="h-3.5 w-3.5 opacity-0 transition-opacity group-hover:opacity-100" /></>}
+                  </span>
+                  {bar}
+                </Link>
+              </li>
+            );
+          }
+          const b = g.b;
+          const tone = KIND_TONE[b.kind] ?? KIND_TONE.avulso;
+          return (
+            <li key={b.id} style={style} className="flex">
               <Link
-                key={b.id}
+                ref={live ? nowRef : undefined}
                 to={b.id.startsWith("aula:") ? `/arena/escolinha?turma=${b.id.slice(5)}` : `/arena/agenda?reserva=${b.id}`}
-                title={`${bookingName(b)} · ${hLabel(hhmm(b.start_time))}–${hLabel(hhmm(b.end_time))}`}
-                className="absolute inset-y-0 z-[5] flex items-center gap-1.5 overflow-hidden rounded-full px-3 text-[12.5px] font-semibold text-espresso-fg backdrop-blur-md transition-transform duration-200 hover:-translate-y-px"
+                className={cn("relative flex min-h-[84px] w-full flex-col justify-between overflow-hidden rounded-2xl px-3 py-2.5 text-espresso-fg transition-transform duration-200 hover:-translate-y-0.5", past && "opacity-55")}
                 style={{
-                  left: `calc(${((s - start) / span) * 100}% + 2px)`,
-                  width: `calc(${((e - s) / span) * 100}% - 4px)`,
-                  background: `linear-gradient(180deg, hsl(${tone} / 0.34), hsl(${tone} / 0.18))`,
-                  boxShadow: `inset 0 0 0 1px hsl(${tone} / 0.55), inset 0 1px 0 rgb(255 255 255 / 0.18), 0 6px 18px -10px hsl(${tone} / 0.9)`,
+                  background: `linear-gradient(160deg, hsl(${tone} / 0.30), hsl(${tone} / 0.12))`,
+                  boxShadow: live ? `inset 0 0 0 2px hsl(var(--gold))` : `inset 0 0 0 1px hsl(${tone} / 0.45)`,
                 }}
               >
-                <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: `hsl(${tone})` }} />
-                <span className="truncate">{bookingName(b)}</span>
+                <span className="absolute inset-y-2.5 left-0 w-[3px] rounded-r-full" style={{ background: `hsl(${tone})` }} />
+                <span className="flex items-center justify-between gap-1 whitespace-nowrap text-[12px] font-semibold tabular text-espresso-fg/75">{time}{liveTag}</span>
+                <span className="min-w-0">
+                  <span className="block truncate text-[14px] font-bold leading-tight">{bookingName(b)}</span>
+                  <span className="block truncate text-[12px] text-espresso-fg/65">{KIND_LABEL[b.kind]}{b.kind !== "aula" && (b.payment_status === "pendente" || b.payment_status === "parcial") ? " · a receber" : ""}</span>
+                </span>
+                {bar}
               </Link>
-            );
-          })}
-          {nowPct >= 0 && nowPct <= 100 && (
-            <span className="absolute -inset-y-1 z-10 w-[3px] -translate-x-1/2 rounded-full bg-gold shadow-[0_0_14px_2px_hsl(var(--gold)/0.6)]" style={{ left: `${nowPct}%` }} />
-          )}
-        </div>
-      </div>
-      <div className="relative mx-1.5 mt-2 h-4 text-[11.5px] font-semibold tabular text-espresso-muted">
-        {hours.map((m, i) => (
-          <span key={m} className={cn("absolute -translate-x-1/2", i === 0 && "translate-x-0", i === hours.length - 1 && "-translate-x-full")} style={{ left: `${((m - start) / span) * 100}%` }}>
-            {hLabel(`${String(Math.floor(m / 60)).padStart(2, "0")}:00`)}
-          </span>
-        ))}
-      </div>
+            </li>
+          );
+        })}
+      </ol>
     </div>
   );
 }
@@ -86,7 +150,9 @@ const ROADMAP = [
   { etapa: 2, title: "Agenda por hora", text: "Avulsos, eventos e mensalistas com valor combinado", done: true, icon: CalendarClock },
   { etapa: 3, title: "Escolinha", text: "Turmas, alunos, mensalidades e frequência", done: true, icon: GraduationCap },
   { etapa: 4, title: "Cobranças", text: "Entradas, a receber, despesas e lembrete no WhatsApp", done: true, icon: Wallet },
-  { etapa: 5, title: "Site de reserva", text: "O cliente escolhe o horário e paga na hora", icon: Globe },
+  { etapa: 5, title: "Site de reserva", text: "O cliente escolhe o horário, paga no Pix e envia o comprovante", done: true, icon: Globe },
+  { etapa: 7, title: "Painel e polimento", text: "Ocupação, mapa de horários, horários vagos e dados de exemplo", done: true, icon: Sparkles },
+  { etapa: 6, title: "Gestão do grupo", text: "Espaço e Arena somados, extrato para o contador e quem está devendo", done: true, icon: Users },
 ];
 
 export default function ArenaHome() {
@@ -99,6 +165,7 @@ export default function ArenaHome() {
   const today = now.getDay();
   const todayRanges = useMemo(() => rangesOf(s?.hours, today), [s, today]);
   const status = s ? openStatus(s.hours, now) : null;
+  const nowMinutes = now.getHours() * 60 + now.getMinutes();
   const court = courts?.[0];
   const todayIso = isoDay(now);
   const { data: realToday = [] } = useBookings(todayIso, todayIso);
@@ -110,6 +177,17 @@ export default function ArenaHome() {
       kind: "aula" as const, title: c.name, price: 0, payment_status: "isento" as const, paid_amount: 0, payment_method: null, status: "ativa" as const, notes: null, client: null,
     })),
   ].sort((a, b) => a.start_time.localeCompare(b.start_time)), [realToday, classes, todayIso, now]);
+  const todaySummary = useMemo(() => {
+    const games = todayBookings.filter((b) => b.kind !== "aula").length;
+    const lessons = todayBookings.length - games;
+    const freeLeft = todayRanges.length ? daySegments(todayRanges, todayBookings).filter((g) => g.type === "free" && g.e > nowMinutes).length : 0;
+    const parts = [
+      games ? `${games} ${games === 1 ? "reserva" : "reservas"}` : "Nenhuma reserva",
+      lessons ? `${lessons} ${lessons === 1 ? "aula" : "aulas"}` : "",
+      todayRanges.length ? (freeLeft ? `${freeLeft} ${freeLeft === 1 ? "horário livre" : "horários livres"}` : "lotado") : "",
+    ];
+    return parts.filter(Boolean).join(" · ");
+  }, [todayBookings, todayRanges, nowMinutes]);
   const dateLabel = now.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
 
   return (
@@ -149,10 +227,10 @@ export default function ArenaHome() {
               <p className="text-[13px] font-bold uppercase tracking-[0.14em] text-espresso-muted">Hoje na quadra</p>
               <p className="text-[13px] text-espresso-muted">{isLoading ? "…" : hoursText(todayRanges)}</p>
             </div>
-            {isLoading ? <div className="h-14 animate-pulse rounded-2xl bg-white/[0.05]" /> : <DayStrip ranges={todayRanges} now={now} bookings={todayBookings} />}
+            {isLoading ? <div className="h-[84px] animate-pulse rounded-2xl bg-white/[0.05]" /> : <DayStrip ranges={todayRanges} now={now} bookings={todayBookings} date={todayIso} />}
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
               <p className="text-[13.5px] text-espresso-muted">
-                {todayBookings.length === 0 ? "Nenhuma reserva hoje." : `${todayBookings.length} ${todayBookings.length === 1 ? "reserva" : "reservas"} hoje`}
+                {todaySummary}
               </p>
               <Link to="/arena/agenda" className="inline-flex h-10 items-center gap-1.5 rounded-full bg-gold px-4 text-[14px] font-bold text-ink transition-transform active:scale-95">
                 Abrir agenda <ArrowUpRight className="h-4 w-4" />
@@ -161,6 +239,8 @@ export default function ArenaHome() {
           </div>
         </div>
       </section>
+
+      <SiteRequests />
 
       <div className="grid gap-5 lg:grid-cols-[1.25fr_1fr]">
         {/* Semana */}
@@ -220,8 +300,7 @@ export default function ArenaHome() {
           <section className="card flex items-start gap-3 p-5">
             <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[hsl(var(--court-orange)/0.14)] text-[hsl(var(--court-orange))]"><MapPin className="h-[18px] w-[18px]" /></span>
             <div className="text-[14px] leading-snug">
-              <p className="font-semibold">Rua Candelária, 380 · Botafogo</p>
-              <p className="text-muted-foreground">Justinópolis, Ribeirão das Neves</p>
+              <p className="font-semibold">{s?.address ?? "Rua Candelária, 380 · Botafogo"}</p>
               <p className="mt-1 text-muted-foreground">Bar · Play infantil · Sinuca</p>
             </div>
           </section>
@@ -237,7 +316,7 @@ export default function ArenaHome() {
             <p className="text-[13px] text-muted-foreground">Cada etapa entra no sistema assim que fica pronta</p>
           </div>
         </header>
-        <ol className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
+        <ol className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
           {ROADMAP.map((r) => {
             const Icon = r.icon;
             return (

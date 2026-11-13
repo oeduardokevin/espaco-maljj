@@ -16,6 +16,15 @@ export interface ArenaSettings {
   price_mensalista: number;
   price_evento: number;
   whatsapp: string | null;
+  // site de reserva
+  pix_key: string | null;
+  pix_key_type: string | null;
+  pix_holder: string | null;
+  pix_bank: string | null;
+  address: string | null;
+  site_open: boolean;
+  site_days_ahead: number;
+  hold_minutes: number;
 }
 
 export interface ArenaCourt {

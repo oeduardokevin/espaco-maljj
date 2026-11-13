@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { CalendarPlus, ChevronLeft, ChevronRight, Plus, Repeat } from "lucide-react";
+import { CalendarPlus, ChevronLeft, ChevronRight, Globe, Plus, Repeat } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/kit";
 import { brl } from "@/lib/format";
@@ -58,7 +58,7 @@ function Block({ b, top, height, compact, onOpen }: { b: Booking; top: number; h
       <span className={cn("absolute inset-0 -z-10", k.fill)} aria-hidden />
       {/* triângulo no canto = situação do pagamento (como na agenda que a equipe já usa) */}
       {b.kind !== "aula" && <span className={cn("absolute right-0 top-0 h-0 w-0 border-l-[18px] border-t-[18px] border-l-transparent", PAY_STYLE[b.payment_status].corner)} aria-hidden />}
-      <p className={cn("truncate pr-4 font-bold leading-tight", compact ? "text-[12.5px]" : "text-[15px]")}>{bookingName(b)}</p>
+      <p className={cn("truncate pr-4 font-bold leading-tight", compact ? "text-[12.5px]" : "text-[15px]")}>{b.source === "site" && <Globe className="mr-1 inline h-3.5 w-3.5 -translate-y-px opacity-80" aria-label="Pelo site" />}{bookingName(b)}</p>
       {height >= (compact ? 44 : 50) && (
         <p className={cn("mt-0.5 flex items-center gap-1 truncate text-muted-foreground", compact ? "text-[11.5px]" : "text-[13px]")}>
           {b.kind === "mensalista" && <Repeat className="h-3 w-3 shrink-0" />}
@@ -148,8 +148,12 @@ export default function ArenaAgenda() {
   const [params, setParams] = useSearchParams();
   const [view, setView] = useState<View>(() => (params.get("v") === "semana" ? "semana" : "dia"));
   const today = isoDay(new Date());
-  const [day, setDay] = useState(today);
-  const [draft, setDraft] = useState<BookingDraft | null>(null);
+  const [day, setDay] = useState(() => { const d = params.get("novo"); return d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : today; });
+  // ?novo=AAAA-MM-DD&hora=HH:MM abre a reserva já preenchida (vem dos horários livres do Início)
+  const [draft, setDraft] = useState<BookingDraft | null>(() => {
+    const d = params.get("novo");
+    return d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? { date: d, start: params.get("hora") ?? undefined } : null;
+  });
   const [openId, setOpenId] = useState<string | null>(params.get("reserva"));
 
   useEffect(() => {
@@ -281,7 +285,7 @@ export default function ArenaAgenda() {
         <Plus className="h-6 w-6" strokeWidth={2.4} />
       </button>
 
-      <BookingForm open={!!draft} onOpenChange={(o) => !o && setDraft(null)} draft={draft} onSaved={(d) => setDay(d)} />
+      <BookingForm open={!!draft} onOpenChange={(o) => { if (!o) { setDraft(null); setParams((p) => { const n = new URLSearchParams(p); n.delete("novo"); n.delete("hora"); return n; }, { replace: true }); } }} draft={draft} onSaved={(d) => setDay(d)} />
       <BookingSheet id={openId} onClose={() => { setOpenId(null); setParams((p) => { const n = new URLSearchParams(p); n.delete("reserva"); return n; }, { replace: true }); }} />
     </div>
   );

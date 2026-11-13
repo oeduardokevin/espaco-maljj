@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
-import { CalendarClock, Check, Loader2, MessageCircle, Repeat, Trash2, UserRound } from "lucide-react";
+import { CalendarClock, Check, FileCheck2, Globe, Hourglass, Loader2, MessageCircle, Repeat, Trash2, UserRound } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { MoneyInput } from "@/components/form/MoneyInput";
@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 import { WEEKDAYS, hLabel } from "../data";
 import {
   KIND_LABEL, KIND_STYLE, METHOD_LABEL, PAY_LABEL, PAY_STYLE, bookingName, dowOf, dueOf, friendlyError, hhmm,
-  useBooking, useCancelSeriesFrom, useUpdateBooking, type PayMethod,
+  openReceipt, useBooking, useCancelSeriesFrom, useUpdateBooking, type PayMethod,
 } from "../agendaData";
 
 export function BookingSheet({ id, onClose }: { id: string | null; onClose: () => void }) {
@@ -30,7 +30,11 @@ export function BookingSheet({ id, onClose }: { id: string | null; onClose: () =
   };
 
   const busy = update.isPending || cancelSeries.isPending;
-  const wa = b?.client?.phone ? waLink(b.client.phone, `Olá, ${b.client.name.split(" ")[0]}! Aqui é da Arena Maljj.`) : null;
+  const confirmMsg = b ? `Olá, ${b.client?.name.split(" ")[0] ?? ""}! Aqui é da Arena Maljj. Sua reserva de ${new Date(b.date + "T12:00:00").toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })}, das ${hLabel(hhmm(b.start_time))} às ${hLabel(hhmm(b.end_time))}, está confirmada. Bom jogo!` : "";
+  const wa = b?.client?.phone
+    ? waLink(b.client.phone, b.source === "site" && b.payment_status === "pago" ? confirmMsg : `Olá, ${b.client.name.split(" ")[0]}! Aqui é da Arena Maljj.`)
+    : null;
+  const hm = (iso: string) => new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
 
   return (
     <Dialog open={!!id} onOpenChange={(o) => !o && onClose()}>
@@ -52,6 +56,7 @@ export function BookingSheet({ id, onClose }: { id: string | null; onClose: () =
                       {b.kind === "mensalista" && <Repeat className="h-3.5 w-3.5" />} {KIND_LABEL[b.kind]}
                     </span>
                     <span className={cn("rounded-full px-2.5 py-1 text-[12.5px] font-semibold", PAY_STYLE[b.payment_status].chip)}>{PAY_LABEL[b.payment_status]}</span>
+                    {b.source === "site" && <span className="inline-flex items-center gap-1.5 rounded-full bg-gold/20 px-2.5 py-1 text-[12.5px] font-semibold text-espresso-fg"><Globe className="h-3.5 w-3.5" /> Pelo site</span>}
                   </div>
                 </div>
               </div>
@@ -70,6 +75,19 @@ export function BookingSheet({ id, onClose }: { id: string | null; onClose: () =
                   </div>
                 ))}
               </div>
+
+              {b.source === "site" && b.status === "ativa" && (b.receipt_path ? (
+                <div className="flex items-center gap-3 rounded-2xl bg-gold/[0.10] p-4 ring-1 ring-inset ring-gold/35">
+                  <FileCheck2 className="h-5 w-5 shrink-0 text-gold-soft" />
+                  <span className="flex-1 text-[14px]"><b>Comprovante enviado</b>{b.receipt_at ? ` às ${hm(b.receipt_at)} de ${new Date(b.receipt_at).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })}` : ""}. Confira no banco e marque como pago.</span>
+                  <Button size="sm" variant="outline" className="h-9" onClick={() => openReceipt(b.receipt_path!).catch(() => toast.error("Não foi possível abrir o comprovante."))}>Ver</Button>
+                </div>
+              ) : b.payment_status === "pendente" && b.hold_until ? (
+                <div className="flex items-center gap-3 rounded-2xl bg-tint/[0.04] p-4 ring-1 ring-inset ring-border">
+                  <Hourglass className="h-5 w-5 shrink-0 text-muted-foreground" />
+                  <span className="flex-1 text-[14px]">Aguardando o Pix do cliente. Sem comprovante até as <b>{hm(b.hold_until)}</b>, o horário é liberado sozinho.</span>
+                </div>
+              ) : null)}
 
               {b.payment_status !== "pago" && b.payment_status !== "isento" && (
                 <div className="space-y-3 rounded-2xl bg-success/[0.07] p-4 ring-1 ring-inset ring-success/25">

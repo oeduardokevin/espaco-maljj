@@ -4,6 +4,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { AnimatePresence, animate, motion, useMotionTemplate, useMotionValue } from "framer-motion";
 import {
   CalendarClock, GraduationCap, Home, LogOut, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Settings2, Users, Wallet, type LucideIcon,
+  Building2, ChartColumn,
 } from "lucide-react";
 import { useAuth, firstName } from "@/hooks/useAuth";
 import { Avatar } from "@/components/kit";
@@ -29,7 +30,7 @@ const GROUPS: { label: string; items: Item[] }[] = [
     ],
   },
   { label: "Escolinha", items: [{ to: "/arena/escolinha", label: "Turmas e alunos", short: "Escolinha", icon: GraduationCap, hint: "Turmas, alunos e mensalidades" }] },
-  { label: "Gestão", items: [{ to: "/arena/financeiro", label: "Financeiro", icon: Wallet, hint: "Entradas e a receber" }] },
+  { label: "Gestão", items: [{ to: "/arena/painel", label: "Painel", icon: ChartColumn, hint: "Ocupação e horários vagos" }, { to: "/arena/financeiro", label: "Financeiro", icon: Wallet, hint: "Entradas e a receber" }, { to: "/arena/grupo", label: "Grupo Maljj", short: "Grupo", icon: Building2, hint: "Espaço + Arena e extrato do contador" }] },
 ];
 const SETTINGS: Item = { to: "/arena/configuracoes", label: "Configurações", icon: Settings2, hint: "Horário, preços e quadra" };
 const ALL: Item[] = [...GROUPS.flatMap((g) => g.items), SETTINGS];
