@@ -79,7 +79,14 @@ export function PricesSettings() {
     setSaving(true);
     const { error } = await supabase.from("settings").update(payload).eq("id", 1);
     setSaving(false);
-    if (error) return toast.error("Não foi possível salvar.");
+    if (error) {
+      console.error("Erro ao salvar valores e Pix:", error);
+      // Mostra o motivo de verdade (antes só dizia "Não foi possível salvar"), para dar para corrigir.
+      const why = /check constraint|violates/i.test(error.message) ? "um dos valores não é aceito pelo sistema"
+        : /permission|policy|row-level/i.test(error.message) ? "seu usuário não tem permissão para alterar isso"
+        : error.message;
+      return toast.error(`Não foi possível salvar: ${why}.`, { duration: 10_000 });
+    }
     await qc.invalidateQueries({ queryKey: ["settings"] });
     toast.success("Valores salvos. Valem para as próximas reservas.");
   }

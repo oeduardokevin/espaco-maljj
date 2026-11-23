@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Loader2, KeyRound, UserRound, Palette, Sun, Moon, CalendarCog, Banknote, FileText, BellRing, CalendarSync, DatabaseBackup, Compass, PlayCircle, MonitorSmartphone, ChevronLeft, ChevronRight, Star, Settings as SettingsIcon } from "lucide-react";
+import { Loader2, KeyRound, UserRound, Palette, Sun, Moon, CalendarCog, Banknote, FileText, BellRing, CalendarSync, DatabaseBackup, Compass, PlayCircle, MonitorSmartphone, ChevronLeft, ChevronRight, CreditCard, Star, Settings as SettingsIcon } from "lucide-react";
 import { ToneIcon } from "@/components/kit";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -19,11 +19,13 @@ import { GoogleCalendarSettings } from "@/components/settings/GoogleCalendarSett
 import { BackupSettings } from "@/components/settings/BackupSettings";
 import { NotificationSettings } from "@/components/settings/NotificationSettings";
 import { GoogleReviewsSettings } from "@/components/settings/GoogleReviewsSettings";
+import { PlanSettings } from "@/components/settings/PlanSettings";
 import { openTour } from "@/components/onboarding/tour";
 
 const TABS = [
   { id: "conta", label: "Minha conta", icon: UserRound, group: "Conta", hint: "Nome, senha e apresentação" },
   { id: "aparencia", label: "Aparência", icon: Palette, group: "Conta", hint: "Tema claro ou escuro" },
+  { id: "plano", label: "Plano do sistema", icon: CreditCard, group: "Conta", hint: "Assinatura FestCore: Pix Automático ou cartão" },
   { id: "valores", label: "Valores e Pix", icon: Banknote, group: "Espaço", hint: "Diárias, adicionais, sinal e chave Pix" },
   { id: "feriados", label: "Feriados", icon: CalendarCog, group: "Espaço", hint: "Cobrados como fim de semana" },
   { id: "contrato", label: "Modelo de contrato", icon: FileText, group: "Espaço", hint: "Texto e campos automáticos" },
@@ -147,6 +149,7 @@ export default function Settings() {
       {tab === "google" && <GoogleCalendarSettings />}
       {tab === "backup" && <BackupSettings />}
       {tab === "avisos" && <NotificationSettings />}
+      {tab === "plano" && <PlanSettings />}
 
       {tab === "conta" && (
       <>
