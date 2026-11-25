@@ -13,7 +13,7 @@ const PLANS = [
     label: "Mensal",
     price: 119,
     per: "por mês",
-    note: "Cobrado todo mês",
+    note: "Vencimento todo dia 15",
     url: "https://buy.stripe.com/8x2bJ0cCMgqpcni3hkeQM00",
     best: false,
   },
@@ -58,7 +58,11 @@ export function PlanSettings() {
           </li>
           <li className="flex gap-3">
             <CreditCard className="mt-0.5 h-5 w-5 shrink-0 text-gold-soft" />
-            <span><b>Cartão de crédito:</b> cobrado automaticamente na mesma data, todo período.</span>
+            <span><b>Cartão de crédito:</b> cobrado automaticamente, sem precisar fazer nada.</span>
+          </li>
+          <li className="flex gap-3">
+            <Check className="mt-0.5 h-5 w-5 shrink-0 text-success" />
+            <span>O <b>vencimento do plano mensal é todo dia 15</b>. Se assinar em outro dia, a data é ajustada para o dia 15 logo depois da assinatura.</span>
           </li>
           <li className="flex gap-3">
             <Check className="mt-0.5 h-5 w-5 shrink-0 text-success" />

@@ -84,7 +84,8 @@ export default function Reservar() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const today = todayISO();
-  const windowEnd = `${Number(today.slice(0, 4)) + 1}-12-31`;
+  // Agenda aberta até o fim do ano seguinte; 2028 liberado por completo a pedido do espaço (nov/2026).
+  const windowEnd = `${Math.max(Number(today.slice(0, 4)) + 1, 2028)}-12-31`;
   const minMonth = startOfMonth(new Date(today + "T12:00:00"));
   const maxMonth = startOfMonth(new Date(windowEnd + "T12:00:00"));
 
