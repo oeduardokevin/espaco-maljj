@@ -1,58 +1,73 @@
-# Espaço Maljj — site + painel
+# Espaço Maljj — Plataforma de Gestão para Espaço de Eventos
 
-Site público, reservas online, contratos com assinatura por rubrica, agenda, financeiro
-e relatórios do **Espaço Maljj** (Justinópolis, Ribeirão das Neves/MG).
+Sistema completo (site público + painel administrativo) para gestão de um espaço de eventos: site institucional, reservas online, contratos com assinatura digital, agenda, controle financeiro e relatórios.
 
-## Stack
+🔗 Projeto real em produção para o **Espaço Maljj** (Ribeirão das Neves/MG).
 
-Vite · React · TypeScript · Tailwind · shadcn/ui · Supabase (projeto `butcixwangycikwsilvb`, São Paulo) · Vercel (só no final)
+## Funcionalidades
 
-## Rodar localmente (Git Bash no Windows)
+- **Site público** com apresentação do espaço, galeria e formulário de reserva
+- **Reservas online** com agenda de disponibilidade
+- **Contratos digitais** com assinatura por rubrica, gerados e enviados automaticamente ao cliente
+- **Painel administrativo** com controle de acesso por perfil (equipe/proprietária/administrador)
+- **Módulo financeiro** com vencimentos, planos e relatórios
+- **PWA** — instalável como aplicativo, com service worker e notificações push
+- Segurança a nível de linha (Row Level Security) no banco de dados
 
-```bash
-cd "/c/Users/eduar/Downloads/espaco-maljj"
-npm install
-npm run dev
-# em outra janela do Git Bash:
-start chrome http://localhost:5180
-```
+## Stack técnica
 
-O arquivo `.env.local` (fora do git) precisa ter:
-
-```env
-VITE_SUPABASE_URL=https://butcixwangycikwsilvb.supabase.co
-VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
-```
-
-## Comandos
-
-| Comando | O que faz |
+| Camada | Tecnologia |
 |---|---|
-| `npm run dev` | servidor local em http://localhost:5180 |
-| `npm run typecheck` | checagem de tipos |
-| `npm run lint` | lint |
-| `npm run build` | build de produção em `dist/` |
+| Frontend | React + TypeScript + Vite |
+| UI | Tailwind CSS + shadcn/ui |
+| Backend / Banco de dados | Supabase (Postgres, Auth, RLS) |
+| Deploy | Vercel |
+| Testes | Vitest |
 
-## Estrutura
+## Estrutura do projeto
 
 ```
 src/
   pages/            telas públicas (site, login, primeiro acesso)
-  pages/admin/      as abas do painel
-  components/       layout, marca, componentes de tela
-  components/ui/    base shadcn/ui no estilo Maljj (vidro + dourado)
-  hooks/useAuth     sessão lida do aparelho + perfil da equipe
-  lib/              authUser, sharedRequest, listMotion, datas, dados do espaço
+  pages/admin/       abas do painel administrativo
+  components/        layout, identidade visual, componentes de tela
+  components/ui/     base de componentes (shadcn/ui) com tema próprio
+  hooks/              hooks de autenticação e sessão
+  lib/                integrações, utilitários e regras de negócio
+  integrations/supabase/  cliente e tipos gerados do Supabase
 supabase/
-  migrations/       SQL versionado (aplicado no projeto do Supabase)
+  migrations/         histórico versionado do schema do banco
 public/
-  brand/            logo e símbolo em SVG (extraídos do PDF oficial)
-  icons/            ícones do app (PWA)
-  sw.js             service worker (cache + push que sempre aparece)
+  brand/              identidade visual (logo, símbolo)
+  icons/               ícones do PWA
 ```
 
-## Acesso ao painel
+## Rodando localmente
 
-Só quem tem linha em `public.profiles` é equipe. Todas as tabelas do sistema usam
-`public.is_staff()` nas regras de segurança (RLS). A proprietária troca a senha
-provisória no primeiro acesso; o administrador troca em Configurações.
+Pré-requisitos: Node.js 18+ e uma instância do [Supabase](https://supabase.com).
+
+```bash
+npm install
+cp .env.example .env.local   # preencha com as credenciais do seu projeto Supabase
+npm run dev
+```
+
+| Comando | Descrição |
+|---|---|
+| `npm run dev` | ambiente de desenvolvimento |
+| `npm run build` | build de produção (`dist/`) |
+| `npm run typecheck` | checagem de tipos TypeScript |
+| `npm run lint` | lint do código |
+| `npm run test` | testes automatizados |
+
+## Controle de acesso
+
+O acesso ao painel é restrito a usuários cadastrados como equipe no banco de dados, com permissões aplicadas via políticas de Row Level Security diretamente no Postgres — a lógica de autorização não depende apenas do frontend.
+
+## Licença
+
+Distribuído sob a licença MIT. Veja [LICENSE](./LICENSE).
+
+---
+
+Desenvolvido por **Eduardo Kevin** — [GitHub](https://github.com/oeduardokevin)
